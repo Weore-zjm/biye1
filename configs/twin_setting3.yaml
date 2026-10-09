@@ -1,0 +1,6 @@
+dataset: twin
+protocol: twin_setting3
+source_domains: [1]
+target_domains: [2, 3, 4, 5]
+batch_size: 20
+

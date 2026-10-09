@@ -1,0 +1,304 @@
+# 基础 CNN-DANN 电子鼻漂移补偿项目
+
+这是一个适合继续修改为毕业设计的基础项目。模型只使用一维卷积、BatchNorm、ReLU、池化、全连接层和标准梯度反转层，不包含注意力、中心损失、条件熵、MMD、残差网络或伪标签。
+
+## 1. 项目结构
+
+```text
+graduation/
+├─ README.md
+├─ environment.yml
+├─ requirements.txt
+├─ .gitignore
+├─ configs/
+├─ models/
+├─ training/
+├─ utils/
+├─ datasets/
+├─ scripts/
+├─ tests/
+├─ data/
+├─ checkpoints/
+└─ results/
+```
+
+所有 `__init__.py` 都是空文件，仅用于表示对应目录是 Python 包。
+
+## 2. 每个文件的作用
+
+### 根目录
+
+| 文件 | 作用 |
+|---|---|
+| `README.md` | 说明项目结构、文件作用、运行命令和输出结果。 |
+| `environment.yml` | 记录 `breath_ai` Conda 环境及 PyTorch 2.1 等依赖。 |
+| `requirements.txt` | 使用 pip 检查或安装辅助依赖。 |
+| `.gitignore` | 忽略缓存、训练权重和运行结果。 |
+
+### `configs/`：实验配置
+
+| 文件 | 作用 |
+|---|---|
+| `configs/base.yaml` | 学习率、epoch、batch size、随机种子、早停等公共参数。 |
+| `configs/uci_setting1.yaml` | UCI 设置1：B1 分别迁移到 B2～B10。 |
+| `configs/uci_setting2.yaml` | UCI 设置2：前面多个批次作为源域，下一个批次作为目标域。 |
+| `configs/twin_setting3.yaml` | Twin 设置3：板 B1 分别迁移到板 B2～B5。 |
+
+### `models/`：神经网络模型
+
+| 文件 | 作用 |
+|---|---|
+| `models/__init__.py` | 空文件。 |
+| `models/cnn.py` | 三层 `Conv1d + BN + ReLU + Pooling` 骨干和普通 CNN 分类模型。 |
+| `models/cnn_dann.py` | CNN-DANN 模型，同时包含 GRL、系数调度和域判别器。 |
+
+`models/cnn.py` 是以后修改主干网络时最主要的文件。模型输入统一为：
+
+```text
+[批次大小, 传感器数量, 每个传感器8项特征]
+```
+
+UCI 使用16个传感器，Twin 使用8个传感器，同一个 CNN 均可处理。
+
+### `training/`：完整训练流程
+
+| 文件 | 作用 |
+|---|---|
+| `training/__init__.py` | 空文件。 |
+| `training/train_cnn.py` | 普通 CNN 的加载数据、训练、验证、早停、测试和保存流程。 |
+| `training/train_dann.py` | DANN 的源域分类、域对抗训练、验证、测试和保存流程。 |
+
+两个训练文件都可以直接运行。DANN 中目标域气体标签不参加训练，也不参加最佳模型选择，只在训练结束后计算测试指标。
+
+### `utils/`：公共辅助工具
+
+| 文件 | 作用 |
+|---|---|
+| `utils/__init__.py` | 空文件。 |
+| `utils/common.py` | 配置读写、随机种子、设备、缓存读写、数据划分、DataLoader 和模型加载。 |
+| `utils/scaler.py` | 标准化工具，只在源域训练子集上拟合。 |
+| `utils/metrics.py` | Accuracy、Precision、Recall、F1、混淆矩阵、验证和预测。 |
+| `utils/visualization.py` | 绘制训练曲线和混淆矩阵。 |
+
+### `datasets/`：数据处理
+
+| 文件 | 作用 |
+|---|---|
+| `datasets/__init__.py` | 空文件。 |
+| `datasets/prepare_data.py` | 统一预处理入口，可处理 UCI、Twin 或两者。 |
+| `datasets/uci_dataset.py` | 读取已解压的 UCI LibSVM 数据并整理为 `[13910,16,8]`。 |
+| `datasets/twin_dataset.py` | 读取640条 Twin 曲线，进行基线校正并提取 `[640,8,8]` 特征。 |
+
+Twin 每个传感器提取8项特征：最大值、最小值、均值、标准差、归一化面积、线性斜率、归一化峰值时间和恢复残差。
+
+### `scripts/`：批量实验和独立功能入口
+
+| 文件 | 作用 |
+|---|---|
+| `scripts/__init__.py` | 空文件。 |
+| `scripts/run_protocol.py` | 一键运行完整的 `uci_setting1`、`uci_setting2` 或 `twin_setting3`。 |
+| `scripts/evaluate.py` | 重新加载已有模型并评估目标域。 |
+| `scripts/predict.py` | 导出每个样本的真实类别和预测类别 CSV。 |
+| `scripts/export_features.py` | 导出模型提取的64维特征，用于 PCA、t-SNE 或后续算法。 |
+
+### `tests/`：自动检查
+
+| 文件 | 作用 |
+|---|---|
+| `tests/__init__.py` | 空文件。 |
+| `tests/test_models.py` | 检查 CNN/DANN 输出形状以及 GRL 前向和反向传播。 |
+| `tests/test_datasets.py` | 检查数据数量、输入形状、Twin 特征和标准化防泄漏。 |
+| `tests/test_training.py` | 检查 DANN 损失不接收目标域类别标签，并检查域编号参数。 |
+
+### 数据和输出目录
+
+| 路径 | 作用 |
+|---|---|
+| `data/README.md` | 原始数据和缓存的单独说明。 |
+| `data/raw/uci/` | 已解压的10个 UCI `batch*.dat` 文件。 |
+| `data/raw/twin/` | 已解压的640条 Twin TXT 曲线。 |
+| `data/processed/` | 预处理后可直接训练的 NPZ 缓存和 JSON 说明。 |
+| `checkpoints/<数据集>/<模型>/<实验>/` | 最佳权重、标准化器和训练配置。 |
+| `results/<数据集>/<模型>/<实验>/` | 指标、预测、特征、混淆矩阵和训练曲线。 |
+
+## 3. 环境检查
+
+先进入项目目录：
+
+```powershell
+cd E:\Anaconda_test\graduation
+```
+
+下面命令中的 `conda run --no-capture-output -n breath_ai` 表示在 `breath_ai` 环境中运行，并把中文训练日志直接显示在当前终端；`--no-capture-output` 可避免 Windows 下 Conda 捕获中文输出时出现编码错误。
+
+检查 `breath_ai` 中的 PyTorch：
+
+```powershell
+conda run --no-capture-output -n breath_ai python -c "import torch; print(torch.__version__); print(torch.cuda.is_available())"
+```
+
+这条命令不会训练模型，只会显示 PyTorch 版本以及 CUDA 是否可用。项目要求 PyTorch 保持为 `2.1.x`。
+
+如有缺少的辅助库，可执行：
+
+```powershell
+conda run --no-capture-output -n breath_ai python -m pip install -r requirements.txt
+```
+
+### 在 VS Code 中使用
+
+1. 用 VS Code 打开 `E:\Anaconda_test\graduation` 文件夹。
+2. 按 `Ctrl+Shift+P`，搜索并选择 `Python: Select Interpreter`。
+3. 选择 `breath_ai`；如果列表中没有，就手动选择 `E:\Anaconda\envs\breath_ai\python.exe`。
+4. 在 VS Code 菜单中选择“终端 → 新建终端”。
+5. 如果终端开头已经显示 `(breath_ai)`，后续命令可以直接写成 `python ...`。
+
+例如，在已经激活 `breath_ai` 的 VS Code 终端中，UCI B1→B2 的 DANN 命令可以简写为：
+
+```powershell
+python training/train_dann.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
+一键运行完整 UCI Setting 1 可以简写为：
+
+```powershell
+python scripts/run_protocol.py --protocol uci_setting1
+```
+
+如果 VS Code 终端没有激活环境，则使用本文后面的完整 `conda run --no-capture-output -n breath_ai ...` 命令。
+
+## 4. 数据预处理命令
+
+只处理 UCI：
+
+```powershell
+conda run --no-capture-output -n breath_ai python datasets/prepare_data.py --dataset uci
+```
+
+这条命令读取 `data/raw/uci/`，生成 `data/processed/uci_drift.npz`。
+
+只处理 Twin：
+
+```powershell
+conda run --no-capture-output -n breath_ai python datasets/prepare_data.py --dataset twin
+```
+
+同时处理两套数据：
+
+```powershell
+conda run --no-capture-output -n breath_ai python datasets/prepare_data.py --dataset all
+```
+
+修改数据处理代码后，如果要强制重建已有缓存，在最后增加 `--force`。
+
+## 5. 单组实验：UCI 第1批次到第2批次
+
+普通 CNN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python training/train_cnn.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
+基础 DANN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python training/train_dann.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
+参数含义：
+
+| 参数 | 含义 |
+|---|---|
+| `--config configs/uci_setting1.yaml` | 使用 UCI 设置1的数据与训练配置。 |
+| `--source B1` | 第1批次作为有标签源域。 |
+| `--target B2` | 第2批次作为需要漂移补偿的目标域。 |
+| `train_cnn.py` | 目标域数据不参加训练，只进行最终测试。 |
+| `train_dann.py` | 目标域输入参加域对抗，但目标域气体标签不参加训练。 |
+
+运行结果分别保存在：
+
+```text
+checkpoints/uci/cnn/B1_to_B2/
+results/uci/cnn/B1_to_B2/
+checkpoints/uci/dann/B1_to_B2/
+results/uci/dann/B1_to_B2/
+```
+
+快速检查完整流程时可在命令末尾增加 `--epochs 1`。
+
+## 6. 一键运行完整协议
+
+### 完整 UCI Setting 1
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1
+```
+
+这条命令会自动完成：
+
+```text
+B1 → B2
+B1 → B3
+B1 → B4
+B1 → B5
+B1 → B6
+B1 → B7
+B1 → B8
+B1 → B9
+B1 → B10
+```
+
+默认先后运行普通 CNN 和 DANN，共18组训练。只运行 DANN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models dann
+```
+
+只运行普通 CNN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cnn
+```
+
+先用每组1个 epoch 检查完整批量流程：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models dann --epochs 1
+```
+
+完整协议汇总保存在 `results/protocol_summaries/uci_setting1.csv`。
+
+其他协议：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting2
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol twin_setting3
+```
+
+## 7. 评估、预测和特征导出
+
+重新评估 UCI B1→B2 的 DANN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/evaluate.py --checkpoint-dir checkpoints/uci/dann/B1_to_B2
+```
+
+导出目标域预测：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/predict.py --checkpoint-dir checkpoints/uci/dann/B1_to_B2 --domains B2
+```
+
+导出源域和目标域的64维特征：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/export_features.py --checkpoint-dir checkpoints/uci/dann/B1_to_B2 --domains B1 B2
+```
+
+## 8. 自动测试
+
+```powershell
+conda run --no-capture-output -n breath_ai python -m pytest -q
+```
+
+自动测试不会运行完整50轮实验，主要用于确认数据、模型形状、GRL 和损失接口没有被修改坏。
