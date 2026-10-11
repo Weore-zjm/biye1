@@ -1,8 +1,11 @@
-"""训练曲线和混淆矩阵绘图工具。"""
+"""训练诊断、特征分布和协议结果的公共绘图工具。"""
 
 from __future__ import annotations
 
+from collections import OrderedDict
+import os
 from pathlib import Path
+from typing import Mapping, Sequence
 
 import matplotlib
 
@@ -10,12 +13,36 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
+from matplotlib.lines import Line2D
 import numpy as np
+import pandas as pd
 import seaborn as sns
 
 
+# 颜色之外同时使用点形和线型，确保黑白打印时仍能区分不同模型或数据域。
+ACCESSIBLE_COLORS = [
+    "#0072B2",
+    "#D55E00",
+    "#009E73",
+    "#CC79A7",
+    "#E69F00",
+    "#56B4E9",
+    "#F0E442",
+    "#000000",
+]
+MARKERS = ["o", "s", "^", "D", "v", "P", "X", "<", ">", "*"]
+LINE_STYLES = ["-", "--", "-.", ":"]
+MODEL_DISPLAY_NAMES = {
+    "cnn": "CNN",
+    "dann": "CNN+DANN",
+    "cdan": "CNN+CDAN",
+    "cnn_se": "CNN+SELayer",
+    "cnn_se_dann": "CNN+SELayer+DANN",
+}
+
+
 def _configure_chinese_font() -> None:
-    """优先选择系统中能够显示中文的字体。"""
+    """优先选择系统中能够正确显示中文的字体。"""
 
     candidates = [
         Path("C:/Windows/Fonts/msyh.ttc"),
@@ -31,48 +58,411 @@ def _configure_chinese_font() -> None:
             return
 
 
+def _save_figure(fig: plt.Figure, output_path: str | Path) -> None:
+    """以不透明白底保存图片，并统一创建输出目录。"""
+
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=200, facecolor="white")
+    plt.close(fig)
+
+
 _configure_chinese_font()
 
 
-def plot_confusion(matrix: list[list[int]], label_names: list[str], output_path: str | Path) -> None:
-    """保存目标域混淆矩阵。"""
+def normalize_confusion_matrix(matrix: Sequence[Sequence[int | float]]) -> np.ndarray:
+    """按真实类别逐行归一化混淆矩阵，零样本行保持为零。"""
 
-    fig, ax = plt.subplots(figsize=(8, 6))
-    sns.heatmap(
-        np.asarray(matrix),
-        annot=True,
-        fmt="d",
-        cmap="Blues",
-        xticklabels=label_names,
-        yticklabels=label_names,
-        ax=ax,
-    )
-    ax.set_xlabel("预测类别")
-    ax.set_ylabel("真实类别")
-    ax.set_title("目标域混淆矩阵")
-    fig.tight_layout()
-    fig.savefig(output_path, dpi=160)
-    plt.close(fig)
+    values = np.asarray(matrix, dtype=np.float64)
+    if values.ndim != 2 or values.shape[0] != values.shape[1]:
+        raise ValueError("混淆矩阵必须是方阵")
+    row_sums = values.sum(axis=1, keepdims=True)
+    return np.divide(values, row_sums, out=np.zeros_like(values), where=row_sums != 0)
+
+
+def plot_confusion(
+    matrix: list[list[int]],
+    label_names: list[str],
+    output_path: str | Path,
+    auto_complete: bool = True,
+) -> None:
+    """保存计数型混淆矩阵，并在同目录自动保存逐行归一化版本。"""
+
+    output_path = Path(output_path)
+    values = np.asarray(matrix, dtype=np.int64)
+    with plt.rc_context({"axes.grid": False}):
+        fig, ax = plt.subplots(figsize=(8, 6), layout="constrained")
+        sns.heatmap(
+            values,
+            annot=True,
+            fmt="d",
+            cmap="Blues",
+            xticklabels=label_names,
+            yticklabels=label_names,
+            cbar_kws={"label": "样本数"},
+            ax=ax,
+        )
+        ax.set_xlabel("预测类别")
+        ax.set_ylabel("真实类别")
+        ax.set_title("目标域混淆矩阵（样本数）")
+        _save_figure(fig, output_path)
+
+        normalized = normalize_confusion_matrix(values)
+        normalized_path = output_path.with_name(f"{output_path.stem}_normalized{output_path.suffix}")
+        fig, ax = plt.subplots(figsize=(8, 6), layout="constrained")
+        sns.heatmap(
+            normalized,
+            annot=True,
+            fmt=".1%",
+            vmin=0.0,
+            vmax=1.0,
+            cmap="Blues",
+            xticklabels=label_names,
+            yticklabels=label_names,
+            cbar_kws={"label": "占真实类别的比例"},
+            ax=ax,
+        )
+        ax.set_xlabel("预测类别")
+        ax.set_ylabel("真实类别")
+        ax.set_title("目标域归一化混淆矩阵（按真实类别）")
+        _save_figure(fig, normalized_path)
+
+    # 所有训练入口都在保存完权重和结果后调用本函数，因此可在不改训练文件的
+    # 前提下自动补齐 PCA、t-SNE 和适用的 SELayer 热力图。
+    result_dir = output_path.parent
+    required_files = ("config.yaml", "history.json", "metrics.json")
+    auto_disabled = os.environ.get("GRADUATION_SKIP_AUTO_FIGURES") == "1"
+    if (
+        auto_complete
+        and not auto_disabled
+        and output_path.stem == "confusion_matrix"
+        and all((result_dir / name).exists() for name in required_files)
+    ):
+        from scripts.generate_figures import generate_supplementary_figures
+
+        generated = generate_supplementary_figures(result_dir)
+        print(f"已自动生成特征与 SE 可视化：{', '.join(generated)}")
 
 
 def plot_history(history: list[dict], output_path: str | Path) -> None:
-    """保存训练损失、源域验证 F1 和域判别准确率曲线。"""
+    """保存损失、源域验证 Macro-F1 和真实学习率三联图。"""
+
+    if not history:
+        raise ValueError("训练历史为空，无法绘制训练曲线")
+    required = {"epoch", "train_loss", "val_loss", "val_macro_f1", "learning_rate"}
+    missing = required.difference(history[0])
+    if missing:
+        raise KeyError(f"训练历史缺少字段：{sorted(missing)}")
 
     epochs = [row["epoch"] for row in history]
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-    axes[0].plot(epochs, [row["train_loss"] for row in history], label="训练集")
-    axes[0].plot(epochs, [row["val_loss"] for row in history], label="源域验证集")
-    axes[0].set_title("损失")
-    axes[0].set_xlabel("训练轮次")
-    axes[0].legend()
-    axes[1].plot(epochs, [row["val_macro_f1"] for row in history], label="源域验证宏平均F1")
-    if history and "domain_accuracy" in history[0]:
-        axes[1].plot(epochs, [row["domain_accuracy"] for row in history], label="域判别准确率")
+    with plt.rc_context({"axes.grid": True, "grid.alpha": 0.25}):
+        fig, axes = plt.subplots(1, 3, figsize=(15, 4.5), layout="constrained")
+        axes[0].plot(
+            epochs,
+            [row["train_loss"] for row in history],
+            color=ACCESSIBLE_COLORS[0],
+            marker="o",
+            markevery=max(len(epochs) // 12, 1),
+            label="训练损失",
+        )
+        axes[0].plot(
+            epochs,
+            [row["val_loss"] for row in history],
+            color=ACCESSIBLE_COLORS[1],
+            linestyle="--",
+            marker="s",
+            markevery=max(len(epochs) // 12, 1),
+            label="源域验证损失",
+        )
+        axes[0].set(title="损失曲线", xlabel="训练轮次", ylabel="交叉熵/总损失")
+        axes[0].legend()
 
-    axes[1].set_ylim(0, 1)
-    axes[1].set_title("训练诊断")
-    axes[1].set_xlabel("训练轮次")
-    axes[1].legend()
-    fig.tight_layout()
-    fig.savefig(output_path, dpi=160)
-    plt.close(fig)
+        axes[1].plot(
+            epochs,
+            [row["val_macro_f1"] for row in history],
+            color=ACCESSIBLE_COLORS[2],
+            marker="^",
+            markevery=max(len(epochs) // 12, 1),
+            label="源域验证 Macro-F1",
+        )
+        if "domain_accuracy" in history[0]:
+            axes[1].plot(
+                epochs,
+                [row["domain_accuracy"] for row in history],
+                color=ACCESSIBLE_COLORS[3],
+                linestyle="--",
+                label="域判别准确率",
+            )
+        axes[1].set(
+            title="验证指标",
+            xlabel="训练轮次",
+            ylabel="指标值",
+            ylim=(0.0, 1.0),
+        )
+        axes[1].legend()
+
+        axes[2].plot(
+            epochs,
+            [row["learning_rate"] for row in history],
+            color=ACCESSIBLE_COLORS[4],
+            marker="D",
+            markevery=max(len(epochs) // 12, 1),
+            label="学习率",
+        )
+        axes[2].set(title="学习率衰减", xlabel="训练轮次", ylabel="学习率")
+        axes[2].legend()
+        _save_figure(fig, output_path)
+
+
+def plot_embedding(
+    coordinates: np.ndarray,
+    labels: np.ndarray,
+    domains: np.ndarray,
+    label_names: Sequence[str],
+    source_domains: Sequence[int],
+    target_domain: int,
+    method_name: str,
+    output_path: str | Path,
+) -> None:
+    """绘制类别视角和批次视角的二维特征分布双面板图。"""
+
+    coordinates = np.asarray(coordinates)
+    labels = np.asarray(labels)
+    domains = np.asarray(domains)
+    if coordinates.ndim != 2 or coordinates.shape[1] != 2:
+        raise ValueError("降维坐标必须是 [样本数, 2] 数组")
+    if not (len(coordinates) == len(labels) == len(domains)):
+        raise ValueError("坐标、类别和域编号的样本数必须相同")
+
+    source_set = {int(value) for value in source_domains}
+    group_names = np.where(np.isin(domains, list(source_set)), "源域", "目标域")
+    group_markers = {"源域": "o", "目标域": "^"}
+    classes = sorted(np.unique(labels).astype(int).tolist())
+    unique_domains = sorted(np.unique(domains).astype(int).tolist())
+
+    with plt.rc_context({"axes.grid": True, "grid.alpha": 0.18}):
+        fig, axes = plt.subplots(1, 2, figsize=(14, 5.5), layout="constrained")
+        for class_index in classes:
+            color = ACCESSIBLE_COLORS[class_index % len(ACCESSIBLE_COLORS)]
+            for group_name, marker in group_markers.items():
+                mask = (labels == class_index) & (group_names == group_name)
+                if np.any(mask):
+                    axes[0].scatter(
+                        coordinates[mask, 0],
+                        coordinates[mask, 1],
+                        s=18,
+                        alpha=0.7,
+                        color=color,
+                        marker=marker,
+                        linewidths=0.25,
+                        edgecolors="white",
+                    )
+        class_handles = [
+            Line2D(
+                [0],
+                [0],
+                marker="o",
+                linestyle="none",
+                color=ACCESSIBLE_COLORS[index % len(ACCESSIBLE_COLORS)],
+                label=label_names[index],
+                markersize=7,
+            )
+            for index in classes
+        ]
+        domain_handles = [
+            Line2D(
+                [0],
+                [0],
+                marker=marker,
+                linestyle="none",
+                color="#555555",
+                label=group_name,
+                markersize=7,
+            )
+            for group_name, marker in group_markers.items()
+        ]
+        first_legend = axes[0].legend(handles=class_handles, title="气体类别", loc="best")
+        axes[0].add_artist(first_legend)
+        axes[0].legend(handles=domain_handles, title="域类型", loc="lower right")
+        axes[0].set_title(f"{method_name}：按气体类别与域类型")
+
+        domain_colors = plt.get_cmap("tab20", max(len(unique_domains), 1))
+        for index, domain in enumerate(unique_domains):
+            mask = domains == domain
+            axes[1].scatter(
+                coordinates[mask, 0],
+                coordinates[mask, 1],
+                s=18,
+                alpha=0.7,
+                color=domain_colors(index),
+                marker=MARKERS[index % len(MARKERS)],
+                linewidths=0.25,
+                edgecolors="white",
+                label=f"B{domain}" + ("（目标）" if domain == int(target_domain) else ""),
+            )
+        axes[1].legend(title="数据批次", loc="best", ncols=2 if len(unique_domains) > 6 else 1)
+        axes[1].set_title(f"{method_name}：按数据批次")
+
+        for ax in axes:
+            ax.set_xlabel(f"{method_name} 维度1")
+            ax.set_ylabel(f"{method_name} 维度2")
+        _save_figure(fig, output_path)
+
+
+def plot_se_channel_weights(
+    layer_matrices: Mapping[str, np.ndarray],
+    row_labels: Sequence[str],
+    output_path: str | Path,
+) -> None:
+    """绘制三层 SELayer 的卷积特征通道权重热力图。"""
+
+    if not layer_matrices:
+        raise ValueError("没有可绘制的 SELayer 通道权重")
+    layer_count = len(layer_matrices)
+    height = max(3.0 * layer_count, 7.5)
+    with plt.rc_context({"axes.grid": False}):
+        fig, axes = plt.subplots(
+            layer_count,
+            1,
+            figsize=(16, height),
+            layout="constrained",
+            squeeze=False,
+        )
+        for index, (layer_name, matrix) in enumerate(layer_matrices.items()):
+            ax = axes[index, 0]
+            values = np.asarray(matrix, dtype=np.float64)
+            channel_count = values.shape[1]
+            tick_step = max(channel_count // 16, 1)
+            channel_labels = [
+                f"C{channel + 1}" if channel % tick_step == 0 else ""
+                for channel in range(channel_count)
+            ]
+            sns.heatmap(
+                values,
+                vmin=0.0,
+                vmax=1.0,
+                cmap="viridis",
+                xticklabels=channel_labels,
+                yticklabels=row_labels,
+                cbar=index == layer_count - 1,
+                cbar_kws={"label": "平均 SE 权重"},
+                ax=ax,
+            )
+            ax.set_title(f"{layer_name}（{channel_count}个卷积通道）")
+            ax.set_xlabel("卷积特征通道（不是原始传感器）")
+            ax.set_ylabel("域类型与气体类别")
+        fig.suptitle("SELayer 通道权重热力图", fontsize=14)
+        _save_figure(fig, output_path)
+
+
+def _target_sort_key(value) -> tuple[int, str]:
+    """将目标批次按数字顺序排序，无法解析时放在最后。"""
+
+    text = str(value).strip()
+    if text.lower().startswith("b"):
+        text = text[1:]
+    try:
+        return int(float(text)), str(value)
+    except ValueError:
+        return 10**9, str(value)
+
+
+def prepare_protocol_series(
+    summary: pd.DataFrame,
+    metric: str,
+    protocol: str | None = None,
+) -> tuple[list, OrderedDict[str, list[float]]]:
+    """整理协议折线数据，并使用 NaN 明确保留缺失目标批次。"""
+
+    required = {"model", "target_domain", metric}
+    missing = required.difference(summary.columns)
+    if missing:
+        raise KeyError(f"协议汇总表缺少字段：{sorted(missing)}")
+    table = summary.copy()
+    if protocol is not None and "protocol" in table.columns:
+        table = table[table["protocol"].astype(str) == str(protocol)]
+    if table.empty:
+        raise ValueError("协议汇总表没有可绘制的数据")
+
+    ambiguous_pairs = []
+    if "source_domains" in table.columns:
+        for (model_name, target_domain), group in table.groupby(
+            ["model", "target_domain"],
+            dropna=False,
+        ):
+            if group["source_domains"].astype(str).nunique(dropna=False) > 1:
+                ambiguous_pairs.append(f"{model_name}→B{target_domain}")
+    if ambiguous_pairs:
+        raise ValueError(
+            "同一协议中存在模型和目标批次相同、但源域组合不同的多条记录："
+            f"{ambiguous_pairs}。请先筛选要比较的实验，避免静默覆盖。"
+        )
+    table = table.drop_duplicates(subset=["model", "target_domain"], keep="last")
+    targets = sorted(table["target_domain"].dropna().unique().tolist(), key=_target_sort_key)
+    models = table["model"].astype(str).drop_duplicates().tolist()
+    series: OrderedDict[str, list[float]] = OrderedDict()
+    for model_name in models:
+        model_rows = table[table["model"].astype(str) == model_name]
+        values_by_target = {
+            row["target_domain"]: float(row[metric])
+            for _, row in model_rows.iterrows()
+            if pd.notna(row[metric])
+        }
+        series[model_name] = [values_by_target.get(target, np.nan) for target in targets]
+    return targets, series
+
+
+def plot_protocol_comparisons(
+    summary: pd.DataFrame,
+    output_dir: str | Path,
+    protocol: str | None = None,
+) -> tuple[Path, Path]:
+    """根据协议汇总表绘制 Accuracy 和 Macro-F1 跨目标批次折线图。"""
+
+    required = {"model", "target_domain", "accuracy", "macro_f1"}
+    missing = required.difference(summary.columns)
+    if missing:
+        raise KeyError(f"协议汇总表缺少字段：{sorted(missing)}")
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    outputs = []
+    for metric, title, filename in (
+        ("accuracy", "各目标批次 Accuracy 对比", "accuracy_comparison.png"),
+        ("macro_f1", "各目标批次 Macro-F1 对比", "macro_f1_comparison.png"),
+    ):
+        targets, series = prepare_protocol_series(summary, metric, protocol)
+        with plt.rc_context({"axes.grid": True, "grid.alpha": 0.25}):
+            fig, ax = plt.subplots(figsize=(10, 5.5), layout="constrained")
+            for model_index, (model_name, values) in enumerate(series.items()):
+                ax.plot(
+                    range(len(targets)),
+                    values,
+                    color=ACCESSIBLE_COLORS[model_index % len(ACCESSIBLE_COLORS)],
+                    marker=MARKERS[model_index % len(MARKERS)],
+                    linestyle=LINE_STYLES[model_index % len(LINE_STYLES)],
+                    linewidth=1.8,
+                    markersize=6,
+                    label=MODEL_DISPLAY_NAMES.get(model_name, model_name),
+                )
+            ax.set_xticks(range(len(targets)), [f"B{int(float(value))}" for value in targets])
+            ax.set_ylim(0.0, 1.0)
+            ax.set_xlabel("目标批次")
+            ax.set_ylabel("Accuracy" if metric == "accuracy" else "Macro-F1")
+            ax.set_title(title)
+            ax.legend(title="模型", ncols=2 if len(series) > 3 else 1)
+            output_path = output_dir / filename
+            _save_figure(fig, output_path)
+            outputs.append(output_path)
+    return outputs[0], outputs[1]
+
+
+__all__ = [
+    "normalize_confusion_matrix",
+    "plot_confusion",
+    "plot_embedding",
+    "plot_history",
+    "plot_protocol_comparisons",
+    "plot_se_channel_weights",
+    "prepare_protocol_series",
+]

@@ -97,7 +97,7 @@ lr_decay_power: 0.75
 | `utils/common.py` | 配置读写、随机种子、设备、数据划分、模型加载和协议 CSV 定点更新。 |
 | `utils/scaler.py` | 标准化工具，只在源域训练子集上拟合。 |
 | `utils/metrics.py` | Accuracy、Precision、Recall、F1、混淆矩阵、验证和预测。 |
-| `utils/visualization.py` | 绘制训练曲线和混淆矩阵。 |
+| `utils/visualization.py` | 绘制训练三联图、两种混淆矩阵、特征分布图、协议对比图和 SE 权重热力图。 |
 
 ### `datasets/`：数据处理
 
@@ -116,6 +116,7 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 |---|---|
 | `scripts/__init__.py` | 空文件。 |
 | `scripts/run_protocol.py` | 一键运行 CNN、DANN、CDAN 或两个 SE 模型的完整实验协议。 |
+| `scripts/generate_figures.py` | 从已有实验权重和结果补画 PCA、t-SNE、归一化混淆矩阵、协议对比图及适用的 SE 热力图。 |
 | `scripts/evaluate.py` | 重新加载已有模型并评估目标域。 |
 | `scripts/predict.py` | 导出每个样本的真实类别和预测类别 CSV。 |
 | `scripts/export_features.py` | 导出模型提取的64维特征，用于 PCA、t-SNE 或后续算法。 |
@@ -129,6 +130,7 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | `tests/test_datasets.py` | 检查数据数量、输入形状、Twin 特征和标准化防泄漏。 |
 | `tests/test_training.py` | 检查 DANN/CDAN/SE-DANN 损失不接收目标域类别标签。 |
 | `tests/test_summary.py` | 检查协议汇总只更新唯一键对应行，其他模型结果保持不变。 |
+| `tests/test_visualization.py` | 检查归一化、分层抽样、PCA/t-SNE、协议缺失点和动态 SE 权重提取。 |
 
 ### 数据和输出目录
 
@@ -139,7 +141,8 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | `data/raw/twin/` | 已解压的640条 Twin TXT 曲线。 |
 | `data/processed/` | 预处理后可直接训练的 NPZ 缓存和 JSON 说明。 |
 | `checkpoints/<数据集>/<模型>/<实验>/` | 最佳权重、标准化器和训练配置。 |
-| `results/<数据集>/<模型>/<实验>/` | 指标、预测、特征、混淆矩阵和训练曲线。 |
+| `results/<数据集>/<模型>/<实验>/` | 指标、预测、特征、训练曲线、两种混淆矩阵、PCA、t-SNE 和适用的 SE 热力图。 |
+| `results/protocol_figures/<协议>/` | 各目标批次 Accuracy 与 Macro-F1 模型对比图。 |
 
 ## 3. 环境检查
 
@@ -327,6 +330,8 @@ conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --prot
 
 完整协议汇总保存在 `results/protocol_summaries/uci_setting1.csv`。批量协议和两个 SE 单次训练命令会按 `protocol + model + source_domains + target_domain` 定点更新对应行；修改 seed 后只覆盖同一模型、同一域组合的行，其他模型结果不变。
 
+每组训练完成后会自动生成适用的论文图。`cnn_se` 和 `cnn_se_dann` 除通用图外还会生成 SELayer 权重热力图；绘图代码通过模型中的 `channel_weights()` 接口动态发现 SE 层，因此以后新增的同类 SE 模型也可以自动生成。完整协议还会在每组结束后更新 Accuracy 和 Macro-F1 对比折线图。
+
 其他协议：
 
 ```powershell
@@ -354,10 +359,55 @@ conda run --no-capture-output -n breath_ai python scripts/predict.py --checkpoin
 conda run --no-capture-output -n breath_ai python scripts/export_features.py --checkpoint-dir checkpoints/uci/dann/B1_to_B2 --domains B1 B2
 ```
 
-## 8. 自动测试
+## 8. 论文实验图
+
+单次训练完成后，实验结果目录会自动包含：
+
+```text
+training_curve.png                 训练/验证损失、验证 Macro-F1、学习率
+confusion_matrix.png               目标域计数型混淆矩阵
+confusion_matrix_normalized.png    按真实类别逐行归一化的混淆矩阵
+pca.png                            源域与目标域64维特征的 PCA 图
+tsne.png                           与 PCA 使用相同样本的 t-SNE 图
+embedding_coordinates.csv          两种降维坐标及对应样本、类别和批次
+se_channel_weights.png             三层 SE 卷积通道权重，仅 SE 模型生成
+se_channel_weights.npz             热力图对应的平均权重数值，仅 SE 模型生成
+```
+
+SELayer 热力图中的32、64、128个通道是 CNN 学到的卷积特征通道，不是原始电子鼻传感器。目标域真实标签只用于训练结束后的最终评估和绘图，不参加训练、早停或最佳模型选择。
+
+已经完成的单次实验不需要重新训练，可以补画全部图：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/generate_figures.py --result-dir results/uci/cnn_se/B1_to_B2
+```
+
+补画 `results/` 下全部已有实验：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/generate_figures.py --all-existing
+```
+
+根据已有协议汇总表单独生成 Accuracy 和 Macro-F1 对比图：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/generate_figures.py --protocol-csv results/protocol_summaries/uci_setting1.csv
+```
+
+PCA、t-SNE 和 SE 图默认最多使用3000个样本。超过上限时按照“批次×气体类别”分层抽样，固定使用实验 seed，并把实际样本与坐标写入 CSV。调试绘图流程时可以临时增加 `--skip-tsne`；正式实验默认生成 t-SNE。
+
+协议对比折线图使用颜色、点形和线型共同区分模型。某模型缺少一个目标批次时，该位置保留为空，不会在缺失点两侧错误连线。
+
+## 9. 自动测试
 
 ```powershell
 conda run --no-capture-output -n breath_ai python -m pytest -q
 ```
 
-自动测试不会运行完整训练，主要用于确认数据、模型形状、SELayer、GRL、独立损失接口和 CSV 定点更新。
+自动测试不会运行完整训练，主要用于确认数据、模型形状、SELayer、GRL、独立损失接口、CSV 定点更新和绘图数据处理。
+
+## 10. 可视化设计参考
+
+可视化实现参考以下科学图表可复现性与避免误导原则：
+
+Kassis, T., Agarwal, V., He, Y., Patel, D., & Brueckner, A. M. (2026). *Scientific Agent Skills: A Library of Procedural Knowledge for Research Agents*. arXiv:2609.00065. https://doi.org/10.48550/arXiv.2609.00065

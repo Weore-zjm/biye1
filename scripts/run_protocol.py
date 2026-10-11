@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -16,7 +17,8 @@ from training.train_cdan import run_cdan
 from training.train_dann import run_dann
 from training.train_cnn_se import run_cnn_se
 from training.train_cnn_se_dann import run_cnn_se_dann
-from utils.common import load_config, upsert_protocol_summary
+from scripts.generate_figures import generate_protocol_figures, generate_run_figures
+from utils.common import experiment_directories, load_config, upsert_protocol_summary
 
 
 PROTOCOL_FILES = {
@@ -41,6 +43,17 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, help="临时覆盖配置中的训练轮数")
     parser.add_argument("--seed", type=int, help="临时覆盖随机种子")
     parser.add_argument("--device", help="auto、cpu 或 cuda")
+    parser.add_argument(
+        "--figure-max-samples",
+        type=int,
+        default=3000,
+        help="PCA、t-SNE 和 SE 热力图最多使用的分层抽样样本数",
+    )
+    parser.add_argument(
+        "--skip-tsne",
+        action="store_true",
+        help="调试时临时跳过耗时较长的 t-SNE；正式实验默认不跳过",
+    )
     args = parser.parse_args()
 
     protocol_config = load_config(PROTOCOL_FILES[args.protocol])
@@ -81,9 +94,36 @@ def main() -> None:
                 "cnn_se": run_cnn_se,
                 "cnn_se_dann": run_cnn_se_dann,
             }
-            result = runners[model_name](config)
+            # 批量协议由本脚本统一控制绘图参数，先关闭训练结束时的默认自动补图。
+            previous_auto_setting = os.environ.get("GRADUATION_SKIP_AUTO_FIGURES")
+            os.environ["GRADUATION_SKIP_AUTO_FIGURES"] = "1"
+            try:
+                result = runners[model_name](config)
+            finally:
+                if previous_auto_setting is None:
+                    os.environ.pop("GRADUATION_SKIP_AUTO_FIGURES", None)
+                else:
+                    os.environ["GRADUATION_SKIP_AUTO_FIGURES"] = previous_auto_setting
             # 每完成一组就定点更新，保留其他模型和其他目标域的已有结果。
             upsert_protocol_summary(config, result, summary_path)
+
+            # 不修改任何训练入口；协议脚本在训练结束后统一补齐本次实验的论文图。
+            _, result_dir, _ = experiment_directories(
+                result["dataset"],
+                model_name,
+                source_domains,
+                target_domain,
+            )
+            generated = generate_run_figures(
+                result_dir,
+                max_samples=args.figure_max_samples,
+                device_name=args.device or "auto",
+                include_tsne=not args.skip_tsne,
+            )
+            print(f"本组已生成 {len(generated)} 个图表或坐标文件：{result_dir}")
+
+            # 每完成一个目标批次都重新绘制；缺失模型或批次保留为空，不进行插值。
+            generate_protocol_figures(summary_path, protocol=args.protocol)
 
     print(f"完整协议运行结束，汇总文件：{summary_path}")
 

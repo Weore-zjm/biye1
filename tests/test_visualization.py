@@ -1,0 +1,181 @@
+"""论文实验图的数据处理和文件输出测试。"""
+
+from collections import OrderedDict
+
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+from torch.utils.data import DataLoader, TensorDataset
+
+from models.cnn_se import CNNSE
+import scripts.generate_figures as figure_script
+from scripts.generate_figures import (
+    aggregate_se_weights,
+    collect_se_channel_weights,
+    compute_embeddings,
+    stratified_subsample_indices,
+)
+from utils.visualization import (
+    normalize_confusion_matrix,
+    plot_confusion,
+    plot_history,
+    plot_protocol_comparisons,
+    plot_se_channel_weights,
+    prepare_protocol_series,
+)
+
+
+def test_history_and_both_confusion_figures_are_saved(tmp_path):
+    """训练三联图以及计数、归一化混淆矩阵都应生成。"""
+
+    history = [
+        {
+            "epoch": epoch,
+            "train_loss": 1.0 / epoch,
+            "val_loss": 1.2 / epoch,
+            "val_macro_f1": 0.4 + epoch * 0.1,
+            "learning_rate": 0.01 / epoch,
+        }
+        for epoch in range(1, 4)
+    ]
+    plot_history(history, tmp_path / "training_curve.png")
+    plot_confusion([[8, 2], [1, 9]], ["A", "B"], tmp_path / "confusion_matrix.png")
+
+    assert (tmp_path / "training_curve.png").stat().st_size > 0
+    assert (tmp_path / "confusion_matrix.png").stat().st_size > 0
+    assert (tmp_path / "confusion_matrix_normalized.png").stat().st_size > 0
+
+
+def test_confusion_normalization_handles_zero_rows():
+    """非空行之和应为1，零样本类别行必须安全保留为零。"""
+
+    normalized = normalize_confusion_matrix([[8, 2], [0, 0]])
+    assert np.allclose(normalized[0].sum(), 1.0)
+    assert np.allclose(normalized[1], 0.0)
+
+
+def test_confusion_plot_triggers_automatic_supplementary_figures(tmp_path, monkeypatch):
+    """训练入口调用混淆矩阵后，应自动触发 PCA、t-SNE 和适用的 SE 图。"""
+
+    for filename in ("config.yaml", "history.json", "metrics.json"):
+        (tmp_path / filename).write_text("{}", encoding="utf-8")
+    called = []
+
+    def fake_generate(result_dir):
+        called.append(result_dir)
+        return {"pca": result_dir / "pca.png"}
+
+    monkeypatch.setattr(figure_script, "generate_supplementary_figures", fake_generate)
+    plot_confusion([[1, 0], [0, 1]], ["A", "B"], tmp_path / "confusion_matrix.png")
+    assert called == [tmp_path]
+
+
+def test_stratified_subsample_is_reproducible_and_keeps_every_group():
+    """分层抽样应可复现，并保留每个已有的批次类别组合。"""
+
+    labels = np.tile(np.arange(3), 20)
+    domains = np.repeat([1, 2], 30)
+    first = stratified_subsample_indices(labels, domains, max_samples=24, seed=42)
+    second = stratified_subsample_indices(labels, domains, max_samples=24, seed=42)
+
+    assert np.array_equal(first, second)
+    assert len(first) == 24
+    original_groups = set(zip(domains.tolist(), labels.tolist()))
+    sampled_groups = set(zip(domains[first].tolist(), labels[first].tolist()))
+    assert sampled_groups == original_groups
+
+
+def test_pca_and_tsne_use_the_same_reproducible_samples():
+    """PCA、t-SNE 均应返回相同样本数，固定 seed 后 t-SNE 可复现。"""
+
+    rng = np.random.default_rng(7)
+    features = rng.normal(size=(18, 8)).astype(np.float32)
+    pca_first, tsne_first = compute_embeddings(features, seed=42)
+    pca_second, tsne_second = compute_embeddings(features, seed=42)
+
+    assert pca_first.shape == tsne_first.shape == (18, 2)
+    assert np.allclose(pca_first, pca_second)
+    assert np.allclose(tsne_first, tsne_second)
+
+
+def test_protocol_series_orders_targets_and_keeps_missing_gap(tmp_path):
+    """目标批次按数字排序，缺失结果必须保留为 NaN 而不是插值。"""
+
+    summary = pd.DataFrame(
+        [
+            {"protocol": "demo", "model": "cnn", "target_domain": 2, "accuracy": 0.8, "macro_f1": 0.7},
+            {"protocol": "demo", "model": "cnn", "target_domain": 10, "accuracy": 0.6, "macro_f1": 0.5},
+            {"protocol": "demo", "model": "dann", "target_domain": 2, "accuracy": 0.9, "macro_f1": 0.8},
+            {"protocol": "demo", "model": "dann", "target_domain": 3, "accuracy": 0.85, "macro_f1": 0.75},
+        ]
+    )
+    targets, series = prepare_protocol_series(summary, "accuracy", "demo")
+
+    assert targets == [2, 3, 10]
+    assert np.isnan(series["cnn"][1])
+    assert np.isnan(series["dann"][2])
+    outputs = plot_protocol_comparisons(summary, tmp_path, "demo")
+    assert all(path.stat().st_size > 0 for path in outputs)
+
+
+def test_protocol_series_rejects_ambiguous_source_variants():
+    """同一模型、目标批次存在多套源域时不得静默挑选其中一条。"""
+
+    summary = pd.DataFrame(
+        [
+            {
+                "protocol": "demo",
+                "model": "cnn",
+                "source_domains": "[1]",
+                "target_domain": 3,
+                "accuracy": 0.8,
+            },
+            {
+                "protocol": "demo",
+                "model": "cnn",
+                "source_domains": "[1, 2]",
+                "target_domain": 3,
+                "accuracy": 0.9,
+            },
+        ]
+    )
+    with pytest.raises(ValueError, match="源域组合不同"):
+        prepare_protocol_series(summary, "accuracy", "demo")
+
+
+def test_se_weights_are_detected_aggregated_and_plotted(tmp_path):
+    """三个 SELayer 应被动态发现，并输出32、64、128维的有效权重。"""
+
+    model = CNNSE(num_classes=2, se_reduction=8).eval()
+    x = torch.randn(12, 8, 8)
+    y = torch.tensor([0, 1] * 6)
+    loader = DataLoader(TensorDataset(x, y), batch_size=4, shuffle=False)
+    sample_weights = collect_se_channel_weights(model, loader, torch.device("cpu"))
+
+    assert [values.shape for values in sample_weights.values()] == [
+        (12, 32),
+        (12, 64),
+        (12, 128),
+    ]
+    assert all(np.all((values >= 0.0) & (values <= 1.0)) for values in sample_weights.values())
+
+    labels = y.numpy()
+    domains = np.asarray([1] * 6 + [2] * 6)
+    aggregated, row_labels = aggregate_se_weights(
+        sample_weights,
+        labels,
+        domains,
+        ["A", "B"],
+        [1],
+        2,
+    )
+    assert row_labels == ["源域-A", "源域-B", "目标域-A", "目标域-B"]
+    assert [values.shape for values in aggregated.values()] == [(4, 32), (4, 64), (4, 128)]
+
+    plot_se_channel_weights(
+        OrderedDict(aggregated),
+        row_labels,
+        tmp_path / "se_channel_weights.png",
+    )
+    assert (tmp_path / "se_channel_weights.png").stat().st_size > 0
