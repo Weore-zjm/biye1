@@ -23,6 +23,7 @@ from models.cnn_dann import CNNDANN, grl_schedule
 from utils.common import (
     CACHE_PATHS,
     experiment_directories,
+    learning_rate_factor,
     load_config,
     load_prepared,
     make_loader,
@@ -75,6 +76,7 @@ def train_one_epoch(
     epoch_index: int,
     total_epochs: int,
     domain_weight: float,
+    scheduler=None,
 ) -> dict:
     """完成一轮源域分类和源/目标域对抗训练。"""
 
@@ -112,6 +114,8 @@ def train_one_epoch(
         )
         loss.backward()
         optimizer.step()
+        if scheduler is not None:
+            scheduler.step()
 
         loss_sum += loss.item()
         class_loss_sum += class_loss.item()
@@ -186,10 +190,23 @@ def run_dann(config: dict) -> dict:
         num_classes=data.num_classes,
         dropout=float(config.get("dropout", 0.3)),
     ).to(device)
-    optimizer = torch.optim.Adam(
+    optimizer = torch.optim.SGD(
         model.parameters(),
-        lr=float(config.get("learning_rate", 1e-3)),
+        lr=float(config.get("learning_rate", 0.01)),
+        momentum=float(config.get("momentum", 0.9)),
         weight_decay=float(config.get("weight_decay", 1e-4)),
+    )
+    steps_per_epoch = max(len(source_train_loader), len(target_train_loader))
+    total_steps = max(epochs * steps_per_epoch, 1)
+    lr_gamma = float(config.get("lr_decay_gamma", 10.0))
+    lr_power = float(config.get("lr_decay_power", 0.75))
+    scheduler = torch.optim.lr_scheduler.LambdaLR(
+        optimizer,
+        lr_lambda=lambda step: learning_rate_factor(
+            step / max(total_steps - 1, 1),
+            lr_gamma,
+            lr_power,
+        ),
     )
 
     patience = int(config.get("patience", 12))
@@ -210,6 +227,7 @@ def run_dann(config: dict) -> dict:
             epoch,
             epochs,
             float(config.get("domain_loss_weight", 1.0)),
+            scheduler,
         )
         val_stats = validate_source(model, source_val_loader, device)
         row = {
@@ -223,6 +241,7 @@ def run_dann(config: dict) -> dict:
             "val_loss": val_stats["loss"],
             "val_accuracy": val_stats["accuracy"],
             "val_macro_f1": val_stats["macro_f1"],
+            "learning_rate": optimizer.param_groups[0]["lr"],
         }
         history.append(row)
         print(
@@ -230,7 +249,8 @@ def run_dann(config: dict) -> dict:
             f"总损失={row['train_loss']:.4f} "
             f"分类损失={row['class_loss']:.4f} "
             f"域损失={row['domain_loss']:.4f} "
-            f"验证F1={row['val_macro_f1']:.4f}"
+            f"验证F1={row['val_macro_f1']:.4f} "
+            f"学习率={row['learning_rate']:.6f}"
         )
 
         if val_stats["macro_f1"] > best_f1:

@@ -60,6 +60,17 @@ graduation/
 
 UCI 使用16个传感器，Twin 使用8个传感器，同一个 CNN 均可处理。
 
+默认训练优化参数为：
+
+```yaml
+learning_rate: 0.01
+momentum: 0.9
+lr_decay_gamma: 10.0
+lr_decay_power: 0.75
+```
+
+CNN 和 DANN 都使用 SGD 优化器。学习率在每个训练批次后根据整体训练进度 `p` 衰减：`lr = 0.01 / (1 + 10p)^0.75`，其中 `p` 从0逐渐增加到1。上述数值均可在 `configs/base.yaml` 中修改。
+
 ### `training/`：完整训练流程
 
 | 文件 | 作用 |

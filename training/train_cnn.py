@@ -22,6 +22,7 @@ from models.cnn import CNN1D
 from utils.common import (
     CACHE_PATHS,
     experiment_directories,
+    learning_rate_factor,
     load_config,
     load_prepared,
     make_loader,
@@ -38,7 +39,7 @@ from utils.scaler import fit_source_scaler
 from utils.visualization import plot_confusion, plot_history
 
 
-def train_one_epoch(model, loader, optimizer, device: torch.device) -> dict:
+def train_one_epoch(model, loader, optimizer, device: torch.device, scheduler=None) -> dict:
     """使用源域有标签样本完成一轮普通 CNN 训练。"""
 
     model.train()
@@ -52,6 +53,8 @@ def train_one_epoch(model, loader, optimizer, device: torch.device) -> dict:
         loss = nn.functional.cross_entropy(class_logits, y)
         loss.backward()
         optimizer.step()
+        if scheduler is not None:
+            scheduler.step()
 
         loss_sum += loss.item() * len(y)
         sample_count += len(y)
@@ -110,10 +113,22 @@ def run_cnn(config: dict) -> dict:
         num_classes=data.num_classes,
         dropout=float(config.get("dropout", 0.3)),
     ).to(device)
-    optimizer = torch.optim.Adam(
+    optimizer = torch.optim.SGD(
         model.parameters(),
-        lr=float(config.get("learning_rate", 1e-3)),
+        lr=float(config.get("learning_rate", 0.01)),
+        momentum=float(config.get("momentum", 0.9)),
         weight_decay=float(config.get("weight_decay", 1e-4)),
+    )
+    total_steps = max(epochs * len(source_train_loader), 1)
+    lr_gamma = float(config.get("lr_decay_gamma", 10.0))
+    lr_power = float(config.get("lr_decay_power", 0.75))
+    scheduler = torch.optim.lr_scheduler.LambdaLR(
+        optimizer,
+        lr_lambda=lambda step: learning_rate_factor(
+            step / max(total_steps - 1, 1),
+            lr_gamma,
+            lr_power,
+        ),
     )
 
     patience = int(config.get("patience", 12))
@@ -125,7 +140,13 @@ def run_cnn(config: dict) -> dict:
     print(f"CNN 实验：{dataset_name} {run_name}")
     print(f"设备：{device}；源域训练/验证：{len(source_train_idx)}/{len(source_val_idx)}；目标域：{len(target_idx)}")
     for epoch in range(epochs):
-        train_stats = train_one_epoch(model, source_train_loader, optimizer, device)
+        train_stats = train_one_epoch(
+            model,
+            source_train_loader,
+            optimizer,
+            device,
+            scheduler,
+        )
         val_stats = validate_source(model, source_val_loader, device)
         row = {
             "epoch": epoch + 1,
@@ -134,13 +155,15 @@ def run_cnn(config: dict) -> dict:
             "val_loss": val_stats["loss"],
             "val_accuracy": val_stats["accuracy"],
             "val_macro_f1": val_stats["macro_f1"],
+            "learning_rate": optimizer.param_groups[0]["lr"],
         }
         history.append(row)
         print(
             f"轮次 {epoch + 1:03d}/{epochs:03d} "
             f"训练损失={row['train_loss']:.4f} "
             f"验证损失={row['val_loss']:.4f} "
-            f"验证F1={row['val_macro_f1']:.4f}"
+            f"验证F1={row['val_macro_f1']:.4f} "
+            f"学习率={row['learning_rate']:.6f}"
         )
 
         if val_stats["macro_f1"] > best_f1:

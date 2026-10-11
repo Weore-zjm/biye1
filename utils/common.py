@@ -127,6 +127,21 @@ def parse_domain(value: str | int) -> int:
     return domain
 
 
+def learning_rate_factor(
+    progress: float,
+    gamma: float = 10.0,
+    power: float = 0.75,
+) -> float:
+    """根据训练进度计算学习率衰减倍率。
+
+    训练进度 ``progress`` 从0增加到1，倍率按照
+    ``(1 + gamma * progress) ** (-power)`` 平滑下降。
+    """
+
+    progress = min(max(float(progress), 0.0), 1.0)
+    return (1.0 + float(gamma) * progress) ** (-float(power))
+
+
 def save_prepared(
     output_path: str | Path,
     *,

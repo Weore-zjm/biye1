@@ -6,7 +6,7 @@ import inspect
 import torch
 
 from training.train_dann import compute_dann_loss
-from utils.common import parse_domain
+from utils.common import learning_rate_factor, parse_domain
 
 
 def test_dann_loss_does_not_accept_target_class_labels():
@@ -37,3 +37,13 @@ def test_domain_argument_accepts_b_prefix():
     assert parse_domain("B1") == 1
     assert parse_domain("b2") == 2
     assert parse_domain("3") == 3
+
+
+def test_learning_rate_decays_with_training_progress():
+    """学习率倍率应从1开始，并随训练进度持续下降。"""
+
+    start = learning_rate_factor(0.0)
+    middle = learning_rate_factor(0.5)
+    end = learning_rate_factor(1.0)
+    assert start == 1.0
+    assert start > middle > end > 0.0
