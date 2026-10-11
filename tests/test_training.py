@@ -5,6 +5,7 @@ import inspect
 
 import torch
 
+from training.train_cdan import compute_cdan_loss
 from training.train_dann import compute_dann_loss
 from utils.common import learning_rate_factor, parse_domain
 
@@ -20,6 +21,28 @@ def test_dann_loss_does_not_accept_target_class_labels():
     source_domain = torch.randn(4, 1, requires_grad=True)
     target_domain = torch.randn(5, 1, requires_grad=True)
     total, class_loss, domain_loss = compute_dann_loss(
+        source_logits,
+        source_labels,
+        source_domain,
+        target_domain,
+    )
+    assert torch.allclose(total, class_loss + domain_loss)
+    total.backward()
+    assert source_logits.grad is not None
+    assert target_domain.grad is not None
+
+
+def test_cdan_loss_does_not_accept_target_class_labels():
+    """CDAN 损失接口不得接收目标域气体类别标签。"""
+
+    parameters = inspect.signature(compute_cdan_loss).parameters
+    assert "target_labels" not in parameters
+
+    source_logits = torch.randn(4, 3, requires_grad=True)
+    source_labels = torch.tensor([0, 1, 2, 0])
+    source_domain = torch.randn(4, 1, requires_grad=True)
+    target_domain = torch.randn(5, 1, requires_grad=True)
+    total, class_loss, domain_loss = compute_cdan_loss(
         source_logits,
         source_labels,
         source_domain,

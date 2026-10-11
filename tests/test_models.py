@@ -4,6 +4,7 @@ import pytest
 import torch
 
 from models.cnn import CNN1D
+from models.cnn_cdan import CNNCDAN
 from models.cnn_dann import CNNDANN, GradientReversal, grl_schedule
 
 
@@ -28,6 +29,33 @@ def test_dann_output_shapes():
     assert class_logits.shape == (5, 4)
     assert domain_logits.shape == (5, 1)
     assert features.shape == (5, 64)
+
+
+def test_cdan_output_and_condition_shapes():
+    """CDAN 应使用类别概率和64维特征构造条件域判别输入。"""
+
+    model = CNNCDAN(num_classes=4).eval()
+    with torch.no_grad():
+        class_logits, domain_logits, features = model(
+            torch.randn(5, 8, 8),
+            return_features=True,
+        )
+        conditioned = model.conditional_features(features, class_logits)
+    assert class_logits.shape == (5, 4)
+    assert domain_logits.shape == (5, 1)
+    assert features.shape == (5, 64)
+    assert conditioned.shape == (5, 4 * 64)
+
+
+def test_cdan_condition_stops_class_probability_gradient():
+    """基础 CDAN 的域损失不应通过类别概率反传到分类头。"""
+
+    model = CNNCDAN(num_classes=3)
+    features = torch.randn(2, 64, requires_grad=True)
+    class_logits = torch.randn(2, 3, requires_grad=True)
+    model.conditional_features(features, class_logits).sum().backward()
+    assert features.grad is not None
+    assert class_logits.grad is None
 
 
 def test_grl_forward_and_backward():

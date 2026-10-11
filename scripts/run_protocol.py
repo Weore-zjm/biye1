@@ -15,6 +15,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from training.train_cnn import run_cnn
+from training.train_cdan import run_cdan
 from training.train_dann import run_dann
 from utils.common import load_config
 
@@ -29,14 +30,14 @@ PROTOCOL_FILES = {
 def main() -> None:
     """依次运行协议中的全部源域—目标域组合并生成汇总表。"""
 
-    parser = argparse.ArgumentParser(description="一键运行完整 CNN/DANN 漂移实验协议。")
+    parser = argparse.ArgumentParser(description="一键运行完整 CNN/DANN/CDAN 漂移实验协议。")
     parser.add_argument("--protocol", choices=sorted(PROTOCOL_FILES), required=True)
     parser.add_argument(
         "--models",
-        choices=["cnn", "dann"],
+        choices=["cnn", "dann", "cdan"],
         nargs="+",
         default=["cnn", "dann"],
-        help="默认依次运行 CNN 和 DANN；可只填写 dann",
+        help="默认运行 CNN 和 DANN；可指定 cdan",
     )
     parser.add_argument("--epochs", type=int, help="临时覆盖配置中的训练轮数")
     parser.add_argument("--seed", type=int, help="临时覆盖随机种子")
@@ -75,7 +76,12 @@ def main() -> None:
                 f"协议 {args.protocol}：模型={model_name}，"
                 f"源域={source_domains}，目标域=B{target_domain}"
             )
-            result = run_cnn(config) if model_name == "cnn" else run_dann(config)
+            runners = {
+                "cnn": run_cnn,
+                "dann": run_dann,
+                "cdan": run_cdan,
+            }
+            result = runners[model_name](config)
             metrics = result["target_metrics"]
             rows.append(
                 {

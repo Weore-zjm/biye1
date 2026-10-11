@@ -1,6 +1,6 @@
-# 基础 CNN-DANN 电子鼻漂移补偿项目
+# 基础 CNN、DANN、CDAN 电子鼻漂移补偿项目
 
-这是一个适合继续修改为毕业设计的基础项目。模型只使用一维卷积、BatchNorm、ReLU、池化、全连接层和标准梯度反转层，不包含注意力、中心损失、条件熵、MMD、残差网络或伪标签。
+这是一个适合继续修改为毕业设计的基础项目。项目包含普通 CNN、基础 DANN 和基础 CDAN。模型只使用一维卷积、BatchNorm、ReLU、池化、全连接层、梯度反转层及 CDAN 多线性条件映射，不包含注意力、中心损失、熵条件、MMD、残差网络或伪标签。
 
 ## 1. 项目结构
 
@@ -51,6 +51,7 @@ graduation/
 | `models/__init__.py` | 空文件。 |
 | `models/cnn.py` | 三层 `Conv1d + BN + ReLU + Pooling` 骨干和普通 CNN 分类模型。 |
 | `models/cnn_dann.py` | CNN-DANN 模型，同时包含 GRL、系数调度和域判别器。 |
+| `models/cnn_cdan.py` | 基础 CNN-CDAN，使用类别概率与64维特征的外积作为条件域判别输入。 |
 
 `models/cnn.py` 是以后修改主干网络时最主要的文件。模型输入统一为：
 
@@ -69,7 +70,9 @@ lr_decay_gamma: 10.0
 lr_decay_power: 0.75
 ```
 
-CNN 和 DANN 都使用 SGD 优化器。学习率在每个训练批次后根据整体训练进度 `p` 衰减：`lr = 0.01 / (1 + 10p)^0.75`，其中 `p` 从0逐渐增加到1。上述数值均可在 `configs/base.yaml` 中修改。
+CNN、DANN 和 CDAN 都使用 SGD 优化器。学习率在每个训练批次后根据整体训练进度 `p` 衰减：`lr = 0.01 / (1 + 10p)^0.75`，其中 `p` 从0逐渐增加到1。上述数值均可在 `configs/base.yaml` 中修改。
+
+本项目中的基础 CDAN 使用原论文的多线性条件方式：将 `softmax` 类别概率与深度特征做外积，再送入域判别器。类别概率在该条件映射处停止梯度。不使用熵条件，因此它是 CDAN 基线而不是 `CDAN+E`。
 
 ### `training/`：完整训练流程
 
@@ -78,8 +81,9 @@ CNN 和 DANN 都使用 SGD 优化器。学习率在每个训练批次后根据�
 | `training/__init__.py` | 空文件。 |
 | `training/train_cnn.py` | 普通 CNN 的加载数据、训练、验证、早停、测试和保存流程。 |
 | `training/train_dann.py` | DANN 的源域分类、域对抗训练、验证、测试和保存流程。 |
+| `training/train_cdan.py` | CDAN 的源域分类、条件域对抗训练、验证、测试和保存流程。 |
 
-两个训练文件都可以直接运行。DANN 中目标域气体标签不参加训练，也不参加最佳模型选择，只在训练结束后计算测试指标。
+三个训练文件都可以直接运行。DANN 和 CDAN 中目标域气体标签不参加训练，也不参加最佳模型选择，只在训练结束后计算测试指标。
 
 ### `utils/`：公共辅助工具
 
@@ -107,7 +111,7 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | 文件 | 作用 |
 |---|---|
 | `scripts/__init__.py` | 空文件。 |
-| `scripts/run_protocol.py` | 一键运行完整的 `uci_setting1`、`uci_setting2` 或 `twin_setting3`。 |
+| `scripts/run_protocol.py` | 一键运行 CNN、DANN 或 CDAN 的完整实验协议。 |
 | `scripts/evaluate.py` | 重新加载已有模型并评估目标域。 |
 | `scripts/predict.py` | 导出每个样本的真实类别和预测类别 CSV。 |
 | `scripts/export_features.py` | 导出模型提取的64维特征，用于 PCA、t-SNE 或后续算法。 |
@@ -117,9 +121,9 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | 文件 | 作用 |
 |---|---|
 | `tests/__init__.py` | 空文件。 |
-| `tests/test_models.py` | 检查 CNN/DANN 输出形状以及 GRL 前向和反向传播。 |
+| `tests/test_models.py` | 检查 CNN/DANN/CDAN 输出形状、CDAN 条件映射以及 GRL。 |
 | `tests/test_datasets.py` | 检查数据数量、输入形状、Twin 特征和标准化防泄漏。 |
-| `tests/test_training.py` | 检查 DANN 损失不接收目标域类别标签，并检查域编号参数。 |
+| `tests/test_training.py` | 检查 DANN/CDAN 损失不接收目标域类别标签，并检查域编号参数。 |
 
 ### 数据和输出目录
 
@@ -216,6 +220,12 @@ conda run --no-capture-output -n breath_ai python training/train_cnn.py --config
 conda run --no-capture-output -n breath_ai python training/train_dann.py --config configs/uci_setting1.yaml --source B1 --target B2
 ```
 
+基础 CDAN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python training/train_cdan.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
 参数含义：
 
 | 参数 | 含义 |
@@ -225,6 +235,7 @@ conda run --no-capture-output -n breath_ai python training/train_dann.py --confi
 | `--target B2` | 第2批次作为需要漂移补偿的目标域。 |
 | `train_cnn.py` | 目标域数据不参加训练，只进行最终测试。 |
 | `train_dann.py` | 目标域输入参加域对抗，但目标域气体标签不参加训练。 |
+| `train_cdan.py` | 目标域输入参加条件域对抗，但目标域气体标签不参加训练。 |
 
 运行结果分别保存在：
 
@@ -233,6 +244,8 @@ checkpoints/uci/cnn/B1_to_B2/
 results/uci/cnn/B1_to_B2/
 checkpoints/uci/dann/B1_to_B2/
 results/uci/dann/B1_to_B2/
+checkpoints/uci/cdan/B1_to_B2/
+results/uci/cdan/B1_to_B2/
 ```
 
 快速检查完整流程时可在命令末尾增加 `--epochs 1`。
@@ -269,6 +282,12 @@ conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --prot
 
 ```powershell
 conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cnn
+```
+
+只运行基础 CDAN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cdan
 ```
 
 先用每组1个 epoch 检查完整批量流程：

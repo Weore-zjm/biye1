@@ -276,7 +276,7 @@ def experiment_directories(
 
 
 def build_model(model_type: str, num_classes: int, dropout: float):
-    """根据保存的模型类型创建 CNN 或 CNN-DANN。"""
+    """根据保存的模型类型创建 CNN、CNN-DANN 或 CNN-CDAN。"""
 
     if model_type == "cnn":
         from models.cnn import CNN1D
@@ -286,6 +286,10 @@ def build_model(model_type: str, num_classes: int, dropout: float):
         from models.cnn_dann import CNNDANN
 
         return CNNDANN(num_classes=num_classes, dropout=dropout)
+    if model_type == "cdan":
+        from models.cnn_cdan import CNNCDAN
+
+        return CNNCDAN(num_classes=num_classes, dropout=dropout)
     raise ValueError(f"未知模型类型：{model_type}")
 
 
