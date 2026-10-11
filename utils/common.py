@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
+import os
 import random
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
 import joblib
 import numpy as np
+import pandas as pd
 import torch
 import yaml
 from sklearn.model_selection import train_test_split
@@ -21,6 +24,17 @@ CACHE_PATHS = {
     "uci": PROJECT_ROOT / "data" / "processed" / "uci_drift.npz",
     "twin": PROJECT_ROOT / "data" / "processed" / "twin_arrays.npz",
 }
+SUMMARY_COLUMNS = [
+    "protocol",
+    "model",
+    "source_domains",
+    "target_domain",
+    "seed",
+    "accuracy",
+    "macro_precision",
+    "macro_recall",
+    "macro_f1",
+]
 
 
 @dataclass(frozen=True)
@@ -100,6 +114,107 @@ def save_json(data, path: str | Path) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _normalize_source_domains(value) -> tuple[int, ...]:
+    """把 CSV 中不同写法的源域统一为整数元组。"""
+
+    if isinstance(value, (list, tuple, np.ndarray)):
+        return tuple(int(item) for item in value)
+    text = str(value).strip()
+    try:
+        parsed = json.loads(text)
+    except (json.JSONDecodeError, TypeError):
+        parsed = [part.strip() for part in text.strip("[]").split(",") if part.strip()]
+    if not isinstance(parsed, list):
+        parsed = [parsed]
+    return tuple(int(item) for item in parsed)
+
+
+def upsert_protocol_summary(
+    config: dict,
+    result: dict,
+    summary_path: str | Path | None = None,
+) -> Path:
+    """按协议、模型、源域和目标域定点更新实验汇总 CSV。"""
+
+    protocol = str(config.get("protocol") or f"{result['dataset']}_custom")
+    source_domains = [int(value) for value in result["source_domains"]]
+    target_domain = int(result["target_domain"])
+    metrics = result["target_metrics"]
+    row = {
+        "protocol": protocol,
+        "model": str(result["model"]),
+        "source_domains": json.dumps(source_domains),
+        "target_domain": target_domain,
+        "seed": int(config.get("seed", 42)),
+        "accuracy": metrics["accuracy"],
+        "macro_precision": metrics["macro_precision"],
+        "macro_recall": metrics["macro_recall"],
+        "macro_f1": metrics["macro_f1"],
+    }
+
+    if summary_path is None:
+        summary_path = PROJECT_ROOT / "results" / "protocol_summaries" / f"{protocol}.csv"
+    summary_path = Path(summary_path)
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if summary_path.exists():
+        try:
+            table = pd.read_csv(summary_path, encoding="utf-8-sig")
+        except pd.errors.EmptyDataError:
+            table = pd.DataFrame(columns=SUMMARY_COLUMNS)
+    else:
+        table = pd.DataFrame(columns=SUMMARY_COLUMNS)
+
+    for column in SUMMARY_COLUMNS:
+        if column not in table.columns:
+            table[column] = pd.NA
+
+    matching_indices = []
+    wanted_sources = tuple(source_domains)
+    for index, existing in table.iterrows():
+        try:
+            is_match = (
+                str(existing["protocol"]) == protocol
+                and str(existing["model"]) == row["model"]
+                and _normalize_source_domains(existing["source_domains"]) == wanted_sources
+                and int(existing["target_domain"]) == target_domain
+            )
+        except (TypeError, ValueError):
+            is_match = False
+        if is_match:
+            matching_indices.append(index)
+
+    if matching_indices:
+        first_index = matching_indices[0]
+        for column, value in row.items():
+            table.at[first_index, column] = value
+        if len(matching_indices) > 1:
+            table = table.drop(index=matching_indices[1:])
+    elif table.empty:
+        first_row = {column: pd.NA for column in table.columns}
+        first_row.update(row)
+        table = pd.DataFrame([first_row], columns=table.columns)
+    else:
+        table = pd.concat([table, pd.DataFrame([row])], ignore_index=True)
+
+    extra_columns = [column for column in table.columns if column not in SUMMARY_COLUMNS]
+    table = table[SUMMARY_COLUMNS + extra_columns]
+
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{summary_path.stem}-",
+        suffix=".tmp",
+        dir=summary_path.parent,
+    )
+    os.close(descriptor)
+    temporary_path = Path(temporary_name)
+    try:
+        table.to_csv(temporary_path, index=False, encoding="utf-8-sig")
+        os.replace(temporary_path, summary_path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+    return summary_path
 
 
 def load_config(config_path: str | Path) -> dict:
@@ -275,8 +390,13 @@ def experiment_directories(
     return checkpoint_dir, result_dir, run_name
 
 
-def build_model(model_type: str, num_classes: int, dropout: float):
-    """根据保存的模型类型创建 CNN、CNN-DANN 或 CNN-CDAN。"""
+def build_model(
+    model_type: str,
+    num_classes: int,
+    dropout: float,
+    se_reduction: int = 8,
+):
+    """根据保存的模型类型创建对应网络。"""
 
     if model_type == "cnn":
         from models.cnn import CNN1D
@@ -290,6 +410,22 @@ def build_model(model_type: str, num_classes: int, dropout: float):
         from models.cnn_cdan import CNNCDAN
 
         return CNNCDAN(num_classes=num_classes, dropout=dropout)
+    if model_type == "cnn_se":
+        from models.cnn_se import CNNSE
+
+        return CNNSE(
+            num_classes=num_classes,
+            dropout=dropout,
+            se_reduction=se_reduction,
+        )
+    if model_type == "cnn_se_dann":
+        from models.cnn_se_dann import CNNSEDANN
+
+        return CNNSEDANN(
+            num_classes=num_classes,
+            dropout=dropout,
+            se_reduction=se_reduction,
+        )
     raise ValueError(f"未知模型类型：{model_type}")
 
 
@@ -305,6 +441,7 @@ def load_saved_run(checkpoint_dir: str | Path, requested_device: str = "auto"):
         checkpoint["model_type"],
         int(checkpoint["num_classes"]),
         float(config.get("dropout", 0.3)),
+        int(config.get("se_reduction", 8)),
     )
     model.load_state_dict(checkpoint["model_state"])
     model.to(device).eval()

@@ -1,6 +1,6 @@
-# 基础 CNN、DANN、CDAN 电子鼻漂移补偿项目
+# CNN、DANN、CDAN 与 SELayer 电子鼻漂移补偿项目
 
-这是一个适合继续修改为毕业设计的基础项目。项目包含普通 CNN、基础 DANN 和基础 CDAN。模型只使用一维卷积、BatchNorm、ReLU、池化、全连接层、梯度反转层及 CDAN 多线性条件映射，不包含注意力、中心损失、熵条件、MMD、残差网络或伪标签。
+这是一个适合继续修改为毕业设计的基础项目。项目包含普通 CNN、基础 DANN、基础 CDAN，以及两个独立的 SELayer 消融基线。除明确使用 SE 的模型外，不加入其他注意力、中心损失、条件熵、MMD、残差网络或伪标签。
 
 ## 1. 项目结构
 
@@ -52,6 +52,8 @@ graduation/
 | `models/cnn.py` | 三层 `Conv1d + BN + ReLU + Pooling` 骨干和普通 CNN 分类模型。 |
 | `models/cnn_dann.py` | CNN-DANN 模型，同时包含 GRL、系数调度和域判别器。 |
 | `models/cnn_cdan.py` | 基础 CNN-CDAN，使用类别概率与64维特征的外积作为条件域判别输入。 |
+| `models/cnn_se.py` | 一维 SELayer、带三层 SE 的 CNN 骨干和分类模型。 |
+| `models/cnn_se_dann.py` | 使用 SE 骨干、GRL 和域判别器的 CNN+SELayer+DANN。 |
 
 `models/cnn.py` 是以后修改主干网络时最主要的文件。模型输入统一为：
 
@@ -70,7 +72,7 @@ lr_decay_gamma: 10.0
 lr_decay_power: 0.75
 ```
 
-CNN、DANN 和 CDAN 都使用 SGD 优化器。学习率在每个训练批次后根据整体训练进度 `p` 衰减：`lr = 0.01 / (1 + 10p)^0.75`，其中 `p` 从0逐渐增加到1。上述数值均可在 `configs/base.yaml` 中修改。
+所有模型都使用 SGD 优化器。学习率在每个训练批次后根据整体训练进度 `p` 衰减：`lr = 0.01 / (1 + 10p)^0.75`，其中 `p` 从0逐渐增加到1。SELayer 默认使用 `se_reduction: 8`，三个 SE 层均位于 BatchNorm 后、ReLU 前，采用直接乘法加权。
 
 本项目中的基础 CDAN 使用原论文的多线性条件方式：将 `softmax` 类别概率与深度特征做外积，再送入域判别器。类别概率在该条件映射处停止梯度。不使用熵条件，因此它是 CDAN 基线而不是 `CDAN+E`。
 
@@ -82,15 +84,17 @@ CNN、DANN 和 CDAN 都使用 SGD 优化器。学习率在每个训练批次后�
 | `training/train_cnn.py` | 普通 CNN 的加载数据、训练、验证、早停、测试和保存流程。 |
 | `training/train_dann.py` | DANN 的源域分类、域对抗训练、验证、测试和保存流程。 |
 | `training/train_cdan.py` | CDAN 的源域分类、条件域对抗训练、验证、测试和保存流程。 |
+| `training/train_cnn_se.py` | CNN+SELayer 独立完整训练流程，不导入或调用 `train_cnn.py`。 |
+| `training/train_cnn_se_dann.py` | CNN+SELayer+DANN 独立完整训练流程，不导入或调用 `train_dann.py`。 |
 
-三个训练文件都可以直接运行。DANN 和 CDAN 中目标域气体标签不参加训练，也不参加最佳模型选择，只在训练结束后计算测试指标。
+五个训练文件都可以直接运行。原有三个训练文件保持原来的实现；两个 SE 文件各自包含完整的数据加载、训练、验证、保存和评估代码。DANN、CDAN 和 SE-DANN 中目标域气体标签不参加训练或最佳模型选择。
 
 ### `utils/`：公共辅助工具
 
 | 文件 | 作用 |
 |---|---|
 | `utils/__init__.py` | 空文件。 |
-| `utils/common.py` | 配置读写、随机种子、设备、缓存读写、数据划分、DataLoader 和模型加载。 |
+| `utils/common.py` | 配置读写、随机种子、设备、数据划分、模型加载和协议 CSV 定点更新。 |
 | `utils/scaler.py` | 标准化工具，只在源域训练子集上拟合。 |
 | `utils/metrics.py` | Accuracy、Precision、Recall、F1、混淆矩阵、验证和预测。 |
 | `utils/visualization.py` | 绘制训练曲线和混淆矩阵。 |
@@ -111,7 +115,7 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | 文件 | 作用 |
 |---|---|
 | `scripts/__init__.py` | 空文件。 |
-| `scripts/run_protocol.py` | 一键运行 CNN、DANN 或 CDAN 的完整实验协议。 |
+| `scripts/run_protocol.py` | 一键运行 CNN、DANN、CDAN 或两个 SE 模型的完整实验协议。 |
 | `scripts/evaluate.py` | 重新加载已有模型并评估目标域。 |
 | `scripts/predict.py` | 导出每个样本的真实类别和预测类别 CSV。 |
 | `scripts/export_features.py` | 导出模型提取的64维特征，用于 PCA、t-SNE 或后续算法。 |
@@ -121,9 +125,10 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | 文件 | 作用 |
 |---|---|
 | `tests/__init__.py` | 空文件。 |
-| `tests/test_models.py` | 检查 CNN/DANN/CDAN 输出形状、CDAN 条件映射以及 GRL。 |
+| `tests/test_models.py` | 检查 CNN/DANN/CDAN/SE 输出形状、SE 权重、CDAN 条件映射和 GRL。 |
 | `tests/test_datasets.py` | 检查数据数量、输入形状、Twin 特征和标准化防泄漏。 |
-| `tests/test_training.py` | 检查 DANN/CDAN 损失不接收目标域类别标签，并检查域编号参数。 |
+| `tests/test_training.py` | 检查 DANN/CDAN/SE-DANN 损失不接收目标域类别标签。 |
+| `tests/test_summary.py` | 检查协议汇总只更新唯一键对应行，其他模型结果保持不变。 |
 
 ### 数据和输出目录
 
@@ -226,6 +231,18 @@ conda run --no-capture-output -n breath_ai python training/train_dann.py --confi
 conda run --no-capture-output -n breath_ai python training/train_cdan.py --config configs/uci_setting1.yaml --source B1 --target B2
 ```
 
+CNN+SELayer：
+
+```powershell
+conda run --no-capture-output -n breath_ai python training/train_cnn_se.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
+CNN+SELayer+DANN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python training/train_cnn_se_dann.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
 参数含义：
 
 | 参数 | 含义 |
@@ -236,6 +253,8 @@ conda run --no-capture-output -n breath_ai python training/train_cdan.py --confi
 | `train_cnn.py` | 目标域数据不参加训练，只进行最终测试。 |
 | `train_dann.py` | 目标域输入参加域对抗，但目标域气体标签不参加训练。 |
 | `train_cdan.py` | 目标域输入参加条件域对抗，但目标域气体标签不参加训练。 |
+| `train_cnn_se.py` | 独立的 SE-CNN 流程，只使用源域标签训练。 |
+| `train_cnn_se_dann.py` | 独立的 SE-DANN 流程，目标域标签不参加训练。 |
 
 运行结果分别保存在：
 
@@ -246,6 +265,10 @@ checkpoints/uci/dann/B1_to_B2/
 results/uci/dann/B1_to_B2/
 checkpoints/uci/cdan/B1_to_B2/
 results/uci/cdan/B1_to_B2/
+checkpoints/uci/cnn_se/B1_to_B2/
+results/uci/cnn_se/B1_to_B2/
+checkpoints/uci/cnn_se_dann/B1_to_B2/
+results/uci/cnn_se_dann/B1_to_B2/
 ```
 
 快速检查完整流程时可在命令末尾增加 `--epochs 1`。
@@ -290,13 +313,19 @@ conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --prot
 conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cdan
 ```
 
+运行两个 SE 模型：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cnn_se cnn_se_dann
+```
+
 先用每组1个 epoch 检查完整批量流程：
 
 ```powershell
 conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models dann --epochs 1
 ```
 
-完整协议汇总保存在 `results/protocol_summaries/uci_setting1.csv`。
+完整协议汇总保存在 `results/protocol_summaries/uci_setting1.csv`。批量协议和两个 SE 单次训练命令会按 `protocol + model + source_domains + target_domain` 定点更新对应行；修改 seed 后只覆盖同一模型、同一域组合的行，其他模型结果不变。
 
 其他协议：
 
@@ -331,4 +360,4 @@ conda run --no-capture-output -n breath_ai python scripts/export_features.py --c
 conda run --no-capture-output -n breath_ai python -m pytest -q
 ```
 
-自动测试不会运行完整50轮实验，主要用于确认数据、模型形状、GRL 和损失接口没有被修改坏。
+自动测试不会运行完整训练，主要用于确认数据、模型形状、SELayer、GRL、独立损失接口和 CSV 定点更新。

@@ -6,6 +6,9 @@ import torch
 from models.cnn import CNN1D
 from models.cnn_cdan import CNNCDAN
 from models.cnn_dann import CNNDANN, GradientReversal, grl_schedule
+from models.cnn_se import CNNSE, SELayer
+from models.cnn_se_dann import CNNSEDANN
+from utils.common import build_model
 
 
 def test_cnn_supports_uci_and_twin_inputs():
@@ -56,6 +59,52 @@ def test_cdan_condition_stops_class_probability_gradient():
     model.conditional_features(features, class_logits).sum().backward()
     assert features.grad is not None
     assert class_logits.grad is None
+
+
+@pytest.mark.parametrize("channels", [32, 64, 128])
+def test_se_layer_shape_weights_and_reduction(channels):
+    """SELayer 应保持形状、输出0到1的权重，并使用缩减率8。"""
+
+    layer = SELayer(channels, reduction=8).eval()
+    x = torch.randn(4, channels, 8)
+    with torch.no_grad():
+        weights = layer.channel_weights(x)
+        output = layer(x)
+    assert output.shape == x.shape
+    assert weights.shape == (4, channels, 1)
+    assert torch.all((weights >= 0.0) & (weights <= 1.0))
+    assert layer.excitation[0].out_features == channels // 8
+
+
+def test_cnn_se_supports_uci_and_twin_inputs():
+    """CNN+SELayer 应同时支持 UCI 和 Twin 输入。"""
+
+    model = CNNSE(num_classes=6, se_reduction=8).eval()
+    with torch.no_grad():
+        assert model(torch.randn(4, 16, 8)).shape == (4, 6)
+        assert model(torch.randn(4, 8, 8)).shape == (4, 6)
+
+
+def test_cnn_se_dann_output_shapes():
+    """CNN+SELayer+DANN 应输出分类、域判别结果和64维特征。"""
+
+    model = CNNSEDANN(num_classes=4, se_reduction=8).eval()
+    with torch.no_grad():
+        class_logits, domain_logits, features = model(
+            torch.randn(5, 8, 8),
+            return_features=True,
+        )
+    assert class_logits.shape == (5, 4)
+    assert domain_logits.shape == (5, 1)
+    assert features.shape == (5, 64)
+
+
+@pytest.mark.parametrize("model_type", ["cnn_se", "cnn_se_dann"])
+def test_build_model_supports_se_variants(model_type):
+    """统一加载入口应能够重建两个 SE 模型。"""
+
+    model = build_model(model_type, num_classes=4, dropout=0.3, se_reduction=8)
+    assert model.backbone.se_reduction == 8
 
 
 def test_grl_forward_and_backward():

@@ -3,11 +3,8 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
-
-import pandas as pd
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -17,7 +14,9 @@ if str(PROJECT_ROOT) not in sys.path:
 from training.train_cnn import run_cnn
 from training.train_cdan import run_cdan
 from training.train_dann import run_dann
-from utils.common import load_config
+from training.train_cnn_se import run_cnn_se
+from training.train_cnn_se_dann import run_cnn_se_dann
+from utils.common import load_config, upsert_protocol_summary
 
 
 PROTOCOL_FILES = {
@@ -30,14 +29,14 @@ PROTOCOL_FILES = {
 def main() -> None:
     """依次运行协议中的全部源域—目标域组合并生成汇总表。"""
 
-    parser = argparse.ArgumentParser(description="一键运行完整 CNN/DANN/CDAN 漂移实验协议。")
+    parser = argparse.ArgumentParser(description="一键运行完整电子鼻漂移实验协议。")
     parser.add_argument("--protocol", choices=sorted(PROTOCOL_FILES), required=True)
     parser.add_argument(
         "--models",
-        choices=["cnn", "dann", "cdan"],
+        choices=["cnn", "dann", "cdan", "cnn_se", "cnn_se_dann"],
         nargs="+",
         default=["cnn", "dann"],
-        help="默认运行 CNN 和 DANN；可指定 cdan",
+        help="默认运行 CNN 和 DANN；也可指定 CDAN 或两个 SE 模型",
     )
     parser.add_argument("--epochs", type=int, help="临时覆盖配置中的训练轮数")
     parser.add_argument("--seed", type=int, help="临时覆盖随机种子")
@@ -46,7 +45,6 @@ def main() -> None:
 
     protocol_config = load_config(PROTOCOL_FILES[args.protocol])
     target_domains = [int(value) for value in protocol_config["target_domains"]]
-    rows: list[dict] = []
     summary_dir = PROJECT_ROOT / "results" / "protocol_summaries"
     summary_dir.mkdir(parents=True, exist_ok=True)
     summary_path = summary_dir / f"{args.protocol}.csv"
@@ -80,23 +78,12 @@ def main() -> None:
                 "cnn": run_cnn,
                 "dann": run_dann,
                 "cdan": run_cdan,
+                "cnn_se": run_cnn_se,
+                "cnn_se_dann": run_cnn_se_dann,
             }
             result = runners[model_name](config)
-            metrics = result["target_metrics"]
-            rows.append(
-                {
-                    "protocol": args.protocol,
-                    "model": model_name,
-                    "source_domains": json.dumps(source_domains),
-                    "target_domain": target_domain,
-                    "accuracy": metrics["accuracy"],
-                    "macro_precision": metrics["macro_precision"],
-                    "macro_recall": metrics["macro_recall"],
-                    "macro_f1": metrics["macro_f1"],
-                }
-            )
-            # 每完成一组就更新汇总，长时间批量实验中断时也能保留已完成结果。
-            pd.DataFrame(rows).to_csv(summary_path, index=False, encoding="utf-8-sig")
+            # 每完成一组就定点更新，保留其他模型和其他目标域的已有结果。
+            upsert_protocol_summary(config, result, summary_path)
 
     print(f"完整协议运行结束，汇总文件：{summary_path}")
 
