@@ -1,0 +1,543 @@
+
+
+=== PDF 第 1 页 ===
+                                              The Thirty-Second AAAI Conference
+                                              on Artificial Intelligence (AAAI-18)
+
+
+
+                        Wasserstein Distance Guided
+               Representation Learning for Domain Adaptation
+
+                        Jian Shen, Yanru Qu, Weinan Zhang,∗ Yong Yu
+                                         Shanghai Jiao Tong University
+                                {rockyshen, kevinqu, wnzhang, yyu}@apex.sjtu.edu.cn
+
+
+
+
+                      Abstract                              2009), subsampling (Chen, Chen, and Weinberger 2011),
+                                                                   feature mapping (Tzeng et al. 2014) and weight regular-
+  Domain adaptation aims at generalizing a high-performance
+                                                                     ization (Rozantsev, Salzmann, and Fua 2016). Among these   learner on a target domain via utilizing the knowledge dis-
+                                                       methods feature mapping has shown great success recently,   tilled from a source domain which has a different but re-
+   lated data distribution. One solution to domain adaptation        which projects the data from different domains to a com-
+   is to learn domain invariant feature representations while      mon latent space where the feature representations are do-
+   the learned representations should also be discriminative in       main invariant. Recently, deep neural networks, as a great
+   prediction. To learn such representations, domain adaptation          tool to automatically learn effective data representations,
+  frameworks usually include a domain invariant representation        have been leveraged in learning knowledge-transferable fea-
+   learning approach to measure and reduce the domain discrep-          ture representations for domain adaptation (Glorot, Bordes,
+   ancy, as well as a discriminator for classiﬁcation. Inspired by        and Bengio 2011; Chen et al. 2012; Zhuang et al. 2015;
+   Wasserstein GAN, in this paper we propose a novel approach                                                  Long et al. 2015; Ganin et al. 2016).
+   to learn domain invariant feature representations, namely
+   Wasserstein Distance Guided Representation Learning (WD-        On the other hand, generative adversarial nets (GANs)
+  GRL). WDGRL utilizes a neural network, denoted by the        (Goodfellow et al. 2014) are heavily studied during recent
+  domain critic, to estimate empirical Wasserstein distance be-         years, which play a minimax game between two adversar-
+  tween the source and target samples and optimizes the feature           ial networks: the discriminator is trained to distinguish real
+   extractor network to minimize the estimated Wasserstein dis-         data from the generated data, while the generator learns to
+   tance in an adversarial manner. The theoretical advantages of         generate high-quality data to fool the discriminator. It is in-
+   Wasserstein distance for domain adaptation lie in its gradi-                                                                          tuitive to employ this minimax game for domain adaptation
+   ent property and promising generalization bound. Empirical
+                                                                     to make the source and target feature representations in-
+   studies on common sentiment and image classiﬁcation adap-
+                                                                    distinguishable. These adversarial adaptation methods have   tation datasets demonstrate that our proposed WDGRL out-
+  performs the state-of-the-art domain invariant representation       become a popular solution to reduce domain discrepancy
+   learning approaches.                                         through an adversarial objective with respect to a domain
+                                                                   classiﬁer (Ganin et al. 2016; Tzeng et al. 2017). However,
+                                                 when the domain classiﬁer network can perfectly distinguish
+                Introduction                                                                       target representations from source ones, there will be a gra-
+Domain adaptation deﬁnes the problem when the target do-       dient vanishing problem. A more reasonable solution would
+main labeled data is insufﬁcient, while the source domain      be to replace the domain discrepancy measure with Wasser-
+has much more labeled data. Even though the source and       stein distance, which provides more stable gradients even if
+target domains have different marginal distributions (Ben-     two distributions are distant (Arjovsky, Chintala, and Bottou
+David et al. 2007; Pan and Yang 2010), domain adaptation      2017).
+aims at utilizing the knowledge distilled from the source                                                                  In this paper, we propose a domain invariant representa-
+domain to help target domain learning. In practice, unsu-                                                                     tion learning approach to reduce domain discrepancy for do-
+pervised domain adaptation is concerned and studied more                                                     main adaptation, namely Wasserstein Distance Guided Rep-
+commonly since manual annotation is often expensive or                                                                   resentation Learning (WDGRL), inspired by recently pro-
+time-consuming. Faced with the covariate shift and the lack                                                         posed Wasserstein GAN (Arjovsky, Chintala, and Bottou
+of annotations, conventional machine learning methods may                                                              2017). WDGRL trains a domain critic network to estimate
+fail to learn a high-performance model.                                                                 the empirical Wasserstein distance between the source and
+  To effectively transfer a classiﬁer across different do-                                                                       target feature representations. The feature extractor network
+mains, different methods have been proposed, including                                                                     will then be optimized to minimize the estimated Wasser-
+instance reweighting (Mansour, Mohri, and Rostamizadeh                                                                       stein distance in an adversarial manner. By iterative adver-
+   ∗Weinan Zhang is the corresponding author.                          sarial training, we ﬁnally learn feature representations in-
+Copyright c⃝2018, Association for the Advancement of Artiﬁcial       variant to the covariate shift between domains. Additionally,
+Intelligence (www.aaai.org). All rights reserved.             WDGRL can be easily adopted in existing domain adap-
+
+
+
+
+                                                        4058
+
+=== PDF 第 2 页 ===
+tation frameworks (Tzeng et al. 2014; Long et al. 2015;    CORAL and proposed Deep CORAL to learn a nonlinear
+Zhuang et al. 2015; Long et al. 2016; Bousmalis et al. 2016)      transformation that aligns correlations of layer activations in
+by replacing the representation learning approaches. Em-      deep neural networks.
+pirical studies on common domain adaptation benchmarks        Another class of symmetric feature-based methods uses
+demonstrate that WDGRL outperforms the state-of-the-art      an adversarial objective to reduce domain discrepancy. Mo-
+representation learning approaches for domain adaptation.       tivated by theory in (Ben-David et al. 2007; 2010) suggest-
+Furthermore, the visualization of learned representations      ing that a good cross-domain representation contains no dis-
+clearly shows that WDGRL successfully uniﬁes two domain       criminative information about the origin (i.e. domain) of the
+distributions, as well as maintains obvious label discrimina-       input, domain adversarial neural network (DANN) (Ajakan
+tion.                                                                     et al. 2014; Ganin et al. 2016) was proposed to learn do-
+                                                     main invariant features by a minimax game between the do-
+               Related Works                      main classiﬁer and the feature extractor. In order to back-
+Domain adaptation is a popular subject in transfer learn-      propagate the gradients computed from the domain classi-
+ing (Pan and Yang 2010). It concerns covariate shift be-       ﬁer, DANN employs a gradient reversal layer (GRL). On the
+tween two data distributions, usually labeled source data       other hand, (Tzeng et al. 2017) proposed a general frame-
+and unlabeled target data. Solutions to domain adapta-     work for adversarial adaptation by choosing adversarial loss
+tion problems can be mainly categorized into three types:      type with respect to the domain classiﬁer and the weight
+i). Instance-based methods, which reweight/subsample the      sharing strategy. Our proposed WDGRL can also be viewed
+source samples to match the distribution of the target do-       as an adversarial adaptation method since it evaluates and
+main, thus training on the reweighted source samples guar-      minimizes the empirical Wasserstein distance in an adversar-
+antees classiﬁers with transferability (Huang et al. 2007;        ial manner. Our WDGRL differs from previous adversarial
+Chen, Weinberger, and Blitzer 2011; Chu, De la Torre, and      methods: i). WDGRL adopts an iterative adversarial train-
+Cohn 2013).  ii). Parameter-based methods, which trans-      ing strategy, ii). WDGRL adopts Wasserstein distance as the
+fer knowledge through shared or regularized parameters of       adversarial loss which has gradient superiority.
+source and target domain learners, or by combining mul-        Another related work for domain adaptation is optimal
+tiple reweighted source learners to form an improved tar-       transport (Courty, Flamary, and Tuia 2014; Courty et al.
+get learner (Duan, Xu, and Chang 2012; Rozantsev, Salz-      2017), which is equivalent to Wasserstein distance. And
+mann, and Fua 2016).  iii). The last but the most popu-      (Redko, Habrard, and Sebban 2016) gave a theoretical anal-
+lar and effective methods are feature-based, which can be       ysis that Wasserstein distance can guarantee generalization
+further categorized into two groups (Weiss, Khoshgoftaar,       for domain adaptation. Though these works utilized Wasser-
+and Wang 2016). Asymmetric feature-based methods trans-       stein distance in domain adaptation, there are distinct differ-
+form the features of one domain to more closely match      ences between WDGRL and the previous ones: these works
+another domain (Hoffman et  al. 2014; Kandemir 2015;       are asymmetric feature-based methods which design a trans-
+Courty et al. 2017) while symmetric feature-based methods      formation from source representations to target ones based
+map different domains to a common latent space where the     on optimal transport while WDGRL is a symmetric method
+feature distributions are close.                                       that projects both domains to a common latent space to learn
+  Recently, deep learning has been regarded as a powerful     domain invariant features. And WDGRL can be integrated
+way to learn feature representations for domain adaptation.       into other symmetric feature-based adaptation frameworks.
+Symmetric feature-based methods are more widely studied        Besides learning shared representations, domain separa-
+since it can be easily incorporated into deep neural networks       tion network (DSN) (Bousmalis et al. 2016) was proposed
+(Chen et al. 2012; Zhuang et al. 2015; Long et al. 2015;       to explicitly separate private representations for each domain
+Ganin et al. 2016; Bousmalis et al. 2016; Luo et al. 2017).      and shared ones between the source and target domains. The
+Among symmetric feature-based methods, minimizing the       private representations were learned by deﬁning a difference
+maximum mean discrepancy (MMD) (Gretton et al. 2012)       loss via a soft orthogonality constraint between the shared
+metric is effective to minimize the divergence of two dis-      and private representations while the shared representations
+tributions. MMD is a nonparametric metric that measures      were learned by DANN or MMD mentioned above. With the
+the distribution divergence between the mean embeddings      help of reconstruction through private and shared represen-
+of two distributions in reproducing kernel Hilbert space       tations together, the classiﬁer trained on the shared represen-
+(RKHS). The deep domain confusion (DDC) method (Tzeng       tations can better generalize across domains. Since our work
+et al. 2014) utilized MMD metric in the last fully connected      focuses on learning the shared representations, it can also be
+layer in addition to the regular classiﬁcation loss to learn rep-       integrated into DSN easily.
+resentations that are both domain invariant and discrimina-
+tive. Deep adaptation network (DAN) (Long et al. 2015) was                                                             Wasserstein Metric
+proposed to enhance the feature transferability by minimiz-
+ing multi-kernel MMD in several task-speciﬁc layers. On the      Before we introduce our domain invariant feature represen-
+other hand, correlation alignment (CORAL) method (Sun,       tation learning approach, we ﬁrst give a brief introduction of
+Feng, and Saenko 2016) was proposed to align the second-       the Wasserstein metric. The Wasserstein metric is a distance
+order statistics of the source and target distributions with a      measure between probability distributions on a given metric
+linear transformation and (Sun and Saenko 2016) extended      space (M, ρ), where ρ(x, y) is a distance function for two
+
+
+
+
+                                                        4059
+
+=== PDF 第 3 页 ===
+instances x and y in the set M. The p-th Wasserstein dis-       instance to a d-dimensional representation with correspond-
+tance between two Borel probability measures P and Q is      ing network parameter θg. And then in order to reduce the
+deﬁned as                                                    discrepancy between the source and target domains, we use
+                                                                 the domain critic, as suggested in (Arjovsky, Chintala, and
+                                                1/p
+                                                                            ,    (1)      Bottou 2017), whose goal is to estimate the Wasserstein dis-   Wp(P, Q) =      inf      ρ(x, y)pdμ(x, y)                  μ∈Γ(P,Q)                                     tance between the source and target representation distribu-
+                                                                         tions. Given a feature representation h = fg(x) computed
+where P, Q ∈{P  :   ρ(x, y)pdP(x) < ∞, ∀y ∈M} are     by the feature extractor, the domain critic learns a function
+two probability measures on M with ﬁnite p-th moment and     fw : Rd →R that maps the feature representation to a real
+Γ(P, Q) is the set of all measures on M ×M with marginals     number with parameter θw. Then the Wasserstein distance
+P and Q. Wasserstein metric arises in the problem of optimal      between two representation distributions Phs and Pht, where
+transport: μ(x, y) can be viewed as a randomized policy for      hs = fg(xs) and ht = fg(xt), can be computed according
+                                                                     to Eq. (2)transporting a unit quantity of some material from a random
+location x to another location y while satisfying the marginal      W1(Phs, Pht) =  sup  EPhs [fw(h)] −EPht [fw(h)]
+constraint x ∼P and y ∼Q. If the cost of transporting a unit                     ∥fw∥L≤1
+of material from x ∈P to y ∈Q is given by ρ(x, y)p, then            =  sup  EPxs [fw(fg(x))] −EPxt [fw(fg(x))].
+Wp(P, Q) is the minimum expected transport cost.                             ∥fw∥L≤1
+  The Kantorovich-Rubinstein theorem shows that when M                                                                          (3)
+                                                                                 If the parameterized family of domain critic functions {fw}is separable, the dual representation of the ﬁrst Wasserstein
+                                                                 are all 1-Lipschitz, then we can approximate the empiricaldistance (Earth-Mover distance) can be written as a form of
+                                                              Wasserstein distance by maximizing the domain critic lossintegral probability metric (Villani 2008)
+                                               Lwd with respect to parameter θw
+   W1(P, Q) =  sup  Ex∼P[f(x)] −Ex∼Q[f(x)],    (2)                  1               ∥f∥L≤1                                   Lwd(xs, xt)=       fw(fg(xs))−1      fw(fg(xt)).                                                                   ns                  nt
+                                                                      xs∈Xs               xt∈Xt
+where the Lipschitz semi-norm  is deﬁned as ∥f∥L =                                                                  (4)
+sup |f(x) −f(y)|/ρ(x, y). In  this paper,  for  simplicity,      Here comes the question of enforcing the Lipschitz con-
+Wasserstein distance represents the ﬁrst Wasserstein dis-        straint. (Arjovsky, Chintala, and Bottou 2017) proposed to
+tance.                                                                 clip the weights of domain critic within a compact space
+                                                            [−c, c] after each gradient update. However (Gulrajani et al.
+        Wasserstein Distance Guided               2017) pointed out that weight clipping will cause capacity
+         Reprensentation Learning                  underuse and gradient vanishing or exploding problems. As
+                                                             suggested in (Gulrajani et al. 2017), a more reasonable way
+Problem Deﬁnition                                                                                is to enforce gradient penalty Lgrad for the domain critic
+In unsupervised domain adaptation problem, we have a la-      parameter θw
+beled source dataset Xs = {(xsi, ysi )}nsi=1 of ns samples                                                                            Lgrad(ˆh) = (∥∇ˆhfw(ˆh)∥2 −1)2,          (5)from the source domain Ds which is assumed sufﬁcient to
+train an accurate classiﬁer, and an unlabeled target dataset      where the feature representations ˆh at which to penalize the
+Xt = {xtj}ntj=1 of nt samples from the target domain Dt.       gradients are deﬁned not only at the source and target rep-
+It is assumed that the two domains share the same feature       resentations but also at the random points along the straight
+space but follow different marginal data distributions, Pxs       line between source and target representation pairs. So we
+and Pxt respectively. The goal is to learn a transferable clas-      can ﬁnally estimate the empirical Wasserstein distance by
+siﬁer η(x) to minimize target risk ϵt = Pr(x,y)∼Dt[η(x)̸ =      solving the problem
+y] using all the given data.                                                       max {Lwd −γLgrad}                (6)
+                                                                              θw
+Domain Invariant Representation Learning                                                       where γ is the balancing coefﬁcient.
+The challenge of unsupervised domain adaptation mainly        Since the Wasserstein distance is continuous and differ-
+lies in the fact that two domains have different data distribu-       entiable almost everywhere, we can ﬁrst train the domain
+tions. Thus the model trained with source domain data may        critic to optimality. Then by ﬁxing the optimal parameter of
+be highly biased in the target domain. To solve this problem,     domain critic and minimizing the estimator of Wasserstein
+we propose a new approach to learn feature representations       distance, the feature extractor network can learn feature rep-
+invariant to the change of domains by minimizing empirical       resentations with domain discrepancy reduced. Up to now
+Wasserstein distance between the source and target repre-       the representation learning can be achieved by solving the
+sentations through adversarial training.                      minimax problem
+  In our adversarial representation learning approach, there                                                            min max {Lwd −γLgrad}              (7)is a feature extractor which can be implemented by a neural                           θg   θw
+network. The feature extractor is supposed to learn the do-
+main invariant feature representations from both domains.      where γ should be set 0 when optimizing the minimum op-
+Given an instance x ∈Rm from either domain, the feature       eration since the gradient penalty should not guide the rep-
+extractor learns a function fg  : Rm →Rd that maps the       resentation learning process. By iteratively learning feature
+
+
+
+
+                                                        4060
+
+=== PDF 第 4 页 ===
+                                                      Algorithm 1 Wasserstein Distance Guided Representation
+                                                           Learning Combining with Discriminator
+                                                               Require: source data Xs; target data Xt; minibatch size m; critic
+                                                                                 training step n; coefﬁcient γ, λ; learning rate for domain critic
+                                                                    α1; learning rate for classiﬁcation and feature learning α2
+                                                                              1:  Initialize feature extractor, domain critic, discriminator with
+                                                              random weights θg, θw, θc
+                                                                              2: repeat
+                                                                              3:   Sample minibatch {xsi, ysi }mi=1, {xti}mi=1 from Xs and Xt
+                                                                              4:    for t = 1, ..., n do
+                                                                              5:      hs ←fg(xs), ht ←fg(xt)
+                                                                              6:      Sample h as the random points along straight lines be-
+                                                                       tween hs and ht pairs
+                                                                              7:         ˆh ←{hs, ht, h}
+                                                                              8:     θw ←θw + α1∇θw[Lwd(xs, xt) −γLgrad(ˆh)]
+    Figure 1: WDGRL Combining with Discriminator.                                                                              9:   end for
+                                                                      10:    θc ←θc −α2∇θcLc(xs, ys)
+                                                                      11:    θg ←θg −α2∇θg[Lc(xs, ys) + Lwd(xs, xt)]
+representations with lower Wasserstein distance, the adver-       12: until θg, θw, θc converge
+sarial objective can ﬁnally learn domain invariant feature
+representations.
+
+Combining with Discriminator                             containing labeled source data and unlabeled target data, we
+                                                                     ﬁrst train the domain critic network to optimality by optimiz-
+As mentioned above, our ﬁnal goal  is to learn a high-
+                                                               ing the max operator via gradient ascent and then update the
+performance classiﬁer for the target domain. However, the
+                                                                   feature extractor by minimizing the classiﬁcation loss com-
+process of WDGRL is in an unsupervised setting, which
+                                                            puted by labeled source data and the estimated Wasserstein
+may result in that the learned domain invariant representa-
+                                                                 distance simultaneously. The learned representations can be
+tions are not discriminative enough. Hence it is necessary
+                                                     domain invariant and target discriminative since the parame-
+to incorporate the supervision signals of source domain data                                                                            ter θg receives the gradients from both the domain critic and
+into the representation learning process as in DANN (Ganin
+                                                                 the discriminator loss.
+et al. 2016). Next we further introduce the combination of
+the representation learning approaches and a discriminator,                                                       Theoretical Analysis
+of which the overview framework is given by Figure 1. A de-
+tailed algorithm of the combination is given in Algorithm 1.       In this section, we give some theoretical analysis about the
+  We further add several layers as the discriminator after the      advantages of using Wasserstein distance for domain adap-
+feature extractor network. Since WDGRL guarantees trans-        tation.
+ferability of the learned representations, the shared discrim-                                                       Gradient Superiority  In domain adaptation, to minimize
+inator can be directly applied to target domain prediction                                                                 the divergence between the data distributions Pxs and Pxt,
+when training ﬁnished. The objective of the discriminator                                                                 the symmetric feature-based methods learn a transforma-
+fc  : Rd →Rl is to compute the softmax prediction with                                                                     tion function to map the data from the original space to a
+parameter θc where l is the number of classes. The discrim-                                              common latent space with a distance measure. There are
+inator loss function is deﬁned as the cross-entropy between                                                      two situations after the mapping: i). The two mapped fea-
+the predicted probabilistic distribution and the one-hot en-                                                                     ture distributions have supports that lie on low dimensional
+coding of the class labels given the labeled source data:                                                            manifolds (Narayanan and Mitter 2010) in the latent space.
+                     ns    l                                      In such situation, there will be a gradient vanishing prob-
+  Lc(xs, ys) = −1                          1(ysi = k) · log fc(fg(xsi))k,       lem if adopting the domain classiﬁer to make data indis-               ns
+                    i=1 k=1                                     tinguishable while Wasserstein distance could provide re-
+                                                           (8)       liable gradients (Arjovsky, Chintala, and Bottou 2017). ii).
+where 1(ysi = k) is the indicator function and fc(fg(xsi))k     The feature representations may ﬁll in the whole space since
+corresponds to the k-th dimension value of the distribution       the feature mapping usually reduces dimensionality. How-
+fc(fg(xsi)). By combining the discriminator loss, we attain       ever, if a data point lies in the regions where the proba-
+our ﬁnal objective function                                             bility of one distribution could be ignored compared with
+                                                                 the other distribution, it makes no contributions to the gra-
+        min  Lc + λ max Lwd −γLgrad    ,        (9)       dients with traditional cross-entropy loss since the gradi-            θg,θc          θw
+                                                                 ent computed by this data point is almost 0. If we adopt
+where λ is the coefﬁcient that controls the balance between      Wasserstein distance as the distance measure, stable gra-
+discriminative and transferable feature learning and γ should       dients can be provided wherever. The detailed analysis is
+be set 0 when optimizing the minimum operator.                provided in the supplementary material1. So theoretically
+  Note that this algorithm can be trained by the standard
+back-propagation with two iterative steps. In a mini-batch           1https://arxiv.org/abs/1707.01217
+
+
+
+
+                                                        4061
+
+=== PDF 第 5 页 ===
+in either situation, WDGRL can perform better than pre-       Proof.
+vious adversarial adaptation methods (Ganin et al. 2016;
+                                                                 ϵt(h) ≤ϵt(h∗) + ϵt(h∗, h)Tzeng et al. 2017).
+                                      = ϵt(h∗) + ϵs(h, h∗) + ϵt(h∗, h) −ϵs(h, h∗)
+Genralization Bound  (Redko,  Habrard,  and  Sebban
+                                                          ≤ϵt(h∗) + ϵs(h, h∗) + 2KW1(μs, μt)        (15)2016) proved that the target error can be bounded by the
+Wasserstein distance for empirical measures. However, the           ≤ϵt(h∗) + ϵs(h) + ϵs(h∗) + 2KW1(μs, μt)
+generalization bound exists when assuming the hypothesis        = ϵs(h) + 2KW1(μs, μt) + λ
+class is a unit ball in RKHS and the transport cost function
+is RKHS distance. In this paper we prove the generalization
+bound in terms of the Kantorovich-Rubinstein dual formu-                                                       Thus the generalization bound of applying Wasserstein
+lation under a different assumption.                                                                 distance between domain distributions has been proved,
+  We ﬁrst formalize some notations that will be used in the                                                            while the proof of using empirical measures on the source
+following statements. Let X be an instance set and {0, 1}                                                       and target domain samples can be further proved according
+be the label set for binary classiﬁcation. We denote by μs       to Theorem 2.1 in (Bolley, Guillin, and Villani 2007) as the
+the distribution of source instances on X and use μt for the     same way in (Redko, Habrard, and Sebban 2016) and this
+target domain. We denote that two domains have the same                                                              proof is provided in the supplementary material.
+labeling function f  : X →[0, 1] which is always assumed                                                     The assumption made here is to specify the hypothesis
+to hold in domain adaptation problem. A hypothesis class H                                                                     class is K-Lipschitz continuous for some K. While it may
+is a set of predictor functions, ∀h ∈H, h : X →[0, 1]. The                                                    seem too restrictive, in fact the hypotheses are always imple-
+probability according to the distribution μs that a hypothesis      mented by neural networks where the basic linear mapping
+h disagrees with the labeling function f (which can also be                                                                functions and the activation functions such as sigmoid and
+a hypothesis) is deﬁned as ϵs(h, f) = Ex∈μs[|h(x)−f(x)|].       relu are all Lipschitz continuous, so the assumption is not
+We use the shorthand ϵs(h) = ϵs(h, f) and ϵt(h) is de-       that strong and can be fulﬁlled. And the weights in neural
+ﬁned the same. We now present the Lemma that introduces                                                          networks are always regularized to avoid overﬁtting which
+Wasserstein distance to relate the source and target errors.                                                    means the constant K will not be too large. Compared with
+Lemma 1. Let μs, μt ∈P(X) be two probability measures.       the proof in (Redko, Habrard, and Sebban 2016) the assump-
+Assume the hypotheses h ∈H are all K-Lipschitz continu-       tions are different and can be used for different cases.
+ous for some K. Then the following holds
+                                                      Application to Adaptation Frameworks
+           ϵt(h, h′) ≤ϵs(h, h′) + 2KW1(μs, μt)      (10)
+                                    WDGRL can be integrated into existing feature-based do-
+for every hypothesis h, h′ ∈H.                            main adaptation frameworks (Tzeng et al. 2014; Long et al.
+                                                          2015; Zhuang et al. 2015; Long et al. 2016; Bousmalis et al.
+Proof. We ﬁrst prove that for every K-Lipschitz continuous
+hypotheses h, h′ ∈H, |h −h′| is 2K-Lipschitz continuous.      2016). These frameworks are all symmetric feature-based
+                                                       and aim to learn domain invariant feature representationsUsing the triangle inequality, we have
+                                                                     for adaptation using divergence measures such as MMD
+ |h(x)−h′(x)|≤|h(x)−h(y)|+|h(y)−h′(x)|                   and DANN. We provide a promising alternative WDGRL
+            ≤|h(x)−h(y)|+|h(y)−h′(y)|+|h′(x)−h′(y)|        to learn domain invariant representations, which can replace
+                                                            (11)       the MMD or DANN. We should point out that although WD-
+ and thus for every x, y ∈X,                       GRL has gradient advantage over DANN, it takes more time
+                                                                     to estimate the Wasserstein distance. Although we only ap-
+ |h(x)−h′(x)|−|h(y)−h′(y)| ≤|h(x)−h(y)|+|h′(x)−h′(y)|       ply WDGRL on one hidden layer, it can also be applied on
+           ρ(x, y)                        ρ(x, y)                  multilayer structures as implemented in (Long et al. 2015).
+                   ≤2K.
+                                                            (12)                   Experiments
+Then for every hypothesis h, h′, we have
+                                                                In this section, we evaluate the efﬁcacy of our approach
+ ϵt(h, h′)−ϵs(h, h′)=Eμt[|h(x)−h′(x)|]−Eμs[|h(x)−h′(x)|]      on sentiment and image classiﬁcation adaptation datasets.
+           ≤  sup   Eμt[f(x)]−Eμs[f(x)]            Compared with other domain invariant representation learn-
+                  ∥f∥L≤2K                                   ing approaches, WDGRL achieves better performance on
+              =2KW1(μs, μt)                              average. More experimental results including synthetic ex-
+                                                            (13)      periment are provided in the supplementary material.
+
+                                                      Datasets
+Theorem 1. Under the assumption of Lemma 1, for every
+                                             Amazon review benchmark dataset. The Amazon reviewh ∈H the following holds                                                                    dataset2 (Blitzer et al. 2007) is one of the most widely used
+           ϵt(h) ≤ϵs(h) + 2KW1(μs, μt) + λ       (14)      benchmarks for domain adaptation and sentiment analysis.
+                                                                                       It is collected from product reviews from Amazon.com and
+where λ is the combined error of the ideal hypothesis h∗that
+minimizes the combined error ϵs(h) + ϵt(h).                           2https://www.cs.jhu.edu/˜mdredze/datasets/sentiment/
+
+
+
+
+                                                        4062
+
+=== PDF 第 6 页 ===
+contains four types (domains), namely books (B), DVDs      with 32 samples from each domain, and a ﬁxed learning rate
+(D), electronics (E) and kitchen appliances (K). For each      10−4. All compared approaches are combined with a dis-
+domain, there are 2,000 labeled reviews and approximately       criminator to learn both domain invariant and discriminative
+4,000 unlabeled reviews (varying slightly across domains)       representations and to conduct the classiﬁcation task.
+and the classes are balanced. In our experiments, for easy      We use standard multi-layer perceptron (MLP) as the ba-
+computation, we follow (Chen et al. 2012) to use the 5,000       sic network architecture. MLP is sufﬁcient to handle all the
+most frequent terms of unigrams and bigrams as the input      problems in our experiments. For Amazon review dataset
+and totally A24 = 12 adaptation tasks are constructed.             the network is designed with one hidden layer of 500 nodes,
+  Ofﬁce-Caltech object recognition dataset. The Ofﬁce-       relu activation function and softmax output function, while
+Caltech dataset3 released by (Gong et al. 2012) is com-       the network for Ofﬁce-Caltech dataset has two hidden layers
+prised of 10 common categories shared by the Ofﬁce-31 and       of 500 and 100 nodes. For each dataset the same network
+Caltech-256 datasets. In our experiments, we construct 12       architecture is used for all compared approaches and these
+tasks across 4 domains: Amazon (A), Webcam (W), DSLR      approaches are all applied on the last hidden layer.
+(D) and Caltech (C), with 958, 295, 157 and 1,123 im-        For the MMD experiments we follow the suggestions of
+age samples respectively. In our experiments, Decaf features      (Bousmalis et al. 2016) and use a linear combination of 19
+are used as the input. Decaf features (Donahue et al. 2014)    RBF kernels with the standard deviation parameters ranging
+are the 4096-dimensional FC7-layer hidden activations ex-      from 10−6 to 106. As for DANN implementation, we add a
+tracted by the deep convolutional neural network AlexNet.        gradient reversal layer (GRL) and then a domain classiﬁer
+                                                            with one hidden layer of 100 nodes. And the CORAL ap-
+Compared Approaches                                   proach computes a distance between the second-order statis-
+We mainly compare our proposed approach with domain        tics (covariances) of the source and target features and the
+adversarial neural network (DANN) (Ganin et al. 2016),       distance is deﬁned as the squared Frobenius norm. For each
+maximum mean discrepancy metric (MMD) (Gretton et al.      approach, the corresponding loss term is added to the clas-
+2012) and deep correlation alignment (CORAL) (Sun and       siﬁcation loss with a coefﬁcient for the trade-off. And the
+Saenko 2016) since these approaches and our proposed WD-      coefﬁcients are tuned different to achieve the best results for
+GRL all aim at learning the domain invariant feature rep-      each approach.
+resentations, which are crucial to reduce the domain dis-       Our approach is easy to implement according to Algo-
+crepancy. Other domain adaptation frameworks (Bousmalis      rithm 1. In our experiments, the domain critic network is de-
+et al. 2016; Tzeng et al. 2014; Long et al. 2015; 2016;      signed with a hidden layer of 100 nodes. The training steps
+                                            n is 5 which is chosen for fast computation and sufﬁcient op-Zhuang et al. 2015) are not included in the comparison, be-
+cause these frameworks focus on adaptation architecture de-       timization guarantee for the domain critic, and the learning
+sign and all compared approaches can be easily integrated       rate for the domain critic is 10−4. We penalize the gradients
+into these frameworks.                                         not only at source/target representations but also at the ran-
+  S-only: As an empirical lower bound, we train a model     dom points along the straight line between the source and
+using the labeled source data only, and test it on the target       target pairs and the coefﬁcient γ is set to 10 as suggested in
+test data directly.                                                (Gulrajani et al. 2017).
+ MMD: The MMD metric is a measurement of the di-
+vergence between two probability distributions from their      Results and Discussion
+samples by computing the distance of mean embeddings in                                             Amazon review benchmark dataset. The challenge of
+RKHS.                                                                 cross domain sentiment analysis lies in the distribution shift
+  DANN: DANN is an adversarial representation learning                                                                as different words are used in different domains. Table 1
+approach that a domain classiﬁer aims at distinguishing the
+learned source/target features while the feature extractor
+tries to confuse the domain classiﬁer.
+  CORAL: Deep correlation alignment minimizes domain      Table 1: Performance (accuracy %) on Amazon review
+discrepancy by aligning the second-order statistics of the       dataset.
+source and target distributions and can be applied to the layer                   S-only  MMD  DANN  CORAL  WDGRL
+                                              B →D   81.09    82.57    82.07     82.74      83.05activations in neural networks.
+                                              B →E    75.23    80.95    78.98     82.93      83.28
+                                              B →K   77.78    83.55    82.76     84.81      85.45
+Implementation Details                                          D →B   76.46    79.93    79.35     80.81      80.72
+We implement all our experiments4 using TensorFlow and      D →E    76.24    82.59    81.64     83.49      83.58
+the models are all trained with Adam optimizer. We follow     D →K   79.68    84.15    83.41     85.35      86.24
+the evaluation protocol in (Long et al. 2013) and evaluate all       E →B    73.37    75.72    75.95     76.91      77.22
+compared approaches through grid search on the hyperpa-       E →D    73.79    77.69    77.58     78.08      78.28
+rameter space, and report the best results of each approach.       E →K    86.64    87.37    86.63     87.87      88.16
+                                          K →B   72.12    75.83    75.81     76.95      77.16For each approach we use a batch size of 64 samples in total
+                                          K →D   75.79    78.05    78.53     79.11      79.89
+   3https://cs.stanford.edu/˜jhoffman/domainadapt/              K →E    85.92    86.27    86.11     86.83      86.29
+   4Experiment code: https://github.com/RockySJ/WDGRL.          AVG    77.84    81.22    80.74     82.16      82.43
+
+
+
+
+                                                        4063
+
+=== PDF 第 7 页 ===
+shows the detailed comparison results of these approaches
+in 12 transfer tasks. As we can see, our proposed WDGRL
+outperforms all other compared approaches in 10 out of 12
+domain adaptation tasks, and it achieves the second high-
+est scores in the remaining 2 tasks. We ﬁnd that as adver-
+sarial adaptation approaches, WDGRL outperforms DANN,
+which is consistent with our theoretical analysis that WD-
+GRL has more reliable gradients. MMD and CORAL are
+both non-parametric and have lower computational cost than
+WDGRL, while their classiﬁcation performances are also
+lower than WDGRL.                                                         (a) t-SNE of DANN features     (b) t-SNE of MMD features
+  Ofﬁce-Caltech  object  recognition  dataset.  Table 2
+shows the results of our experiments on Ofﬁce-Caltech
+dataset. We observe that our approach achieves better per-
+formance than other compared approaches on most tasks.
+Ofﬁce-Caltech dataset is small since there are only hundreds
+of images in one domain and it is a 10-class classiﬁcation
+problem. Thus we can draw a conclusion that the empiri-
+cal Wasserstein distance can also be applied to small-scale
+datasets adaptation effectively. We note that CORAL per-
+forms better than MMD in Amazon review dataset while it
+performs worse than MMD in Ofﬁce-Caltech dataset. A pos-
+sible reason is that the reasonable covariance alignment ap-         (c) t-SNE of CORAL features  (d) t-SNE of WDGRL features
+proach requires large samples. On the other hand, we can see
+that these different approaches have different performances                                                             Figure 2: Feature visualization of the D→E task in Amazon
+on different adaptation tasks.                                                            review dataset.
+
+Feature Visualization
+                                                                able since the classes between the source and target domainsWe randomly choose the D→E domain adaptation task of
+                                                                   align better and the region where purple and green pointsAmazon review dataset and plot in Figure 2 the t-SNE visu-
+                                                   mix together is smaller.alization following (Donahue et al. 2014; Long et al. 2016)
+to visualize the learned feature representations. In these ﬁg-
+ures, red and blue points represent positive and negative                     Conclusions
+samples of the source domain, purple and green points rep-       In this paper, we propose a new adversarial approach WD-
+resent positive and negative samples of the target domain. A    GRL to learn domain invariant feature representations for
+transferable feature mapping should cluster red (blue) and     domain adaptation. WDGRL can effectively reduce the do-
+purple (green) points together, and meanwhile classiﬁcation     main discrepancy taking advantage of the gradient property
+can be easily conducted between purple and green points.       of Wasserstein distance and the transferability is guaran-
+We can see that almost all approaches learn discriminative       teed by the generalization bound. Our proposed approach
+and domain invariant feature representations to some extent.      could be further integrated into other domain adaptation
+And representations learned by WDGRL are more transfer-      frameworks (Bousmalis et  al. 2016; Tzeng et  al. 2014;
+                                                  Long et al. 2015; 2016; Zhuang et al. 2015) to attain bet-
+                                                                            ter transferability. Empirical results on sentiment and image
+                                                                  classiﬁcation domain adaptation datasets demonstrate that
+Table  2: Performance  (accuracy %) on Ofﬁce-Caltech                                    WDGRL outperforms the state-of-the-art domain invariant
+dataset with Decaf features.                                                                   feature learning approaches. In future work, we will inves-
+            S-only  MMD  DANN  CORAL  WDGRL
+                                                                        tigate more sophisticated architectures for tasks on image A →C    84.55    88.62    87.80     86.18      86.99
+                                                                data as well as integrate WDGRL into existing adaptation A →D    81.05    90.53    82.46     91.23      93.68
+ A →W   75.59    91.58    77.81     90.53      89.47         frameworks.
+ W →A   79.82    92.22    82.98     88.39      93.67
+ W →D   98.25    100     100      100       100                   Acknowledgement
+ W →C   79.67    88.62    81.30     88.62      89.43                                                            This work is ﬁnancially supported by NSFC (61702327) and
+ D →A    84.56    90.11    84.70     85.75      91.69
+                                                         Shanghai Sailing Program (17YF1428200).
+ D →W   96.84    98.95    98.95     97.89      97.89
+ D →C    80.49    87.80    82.11     85.37      90.24
+ C →A    92.35    93.14    93.27     93.01      93.54                        References
+ C →W   84.21    91.58    89.47     92.63      91.58         Ajakan, H.; Germain, P.; Larochelle, H.; Laviolette, F.; and
+ C →D    87.72    91.23    91.23     89.47      94.74         Marchand, M. 2014. Domain-adversarial neural networks.
+  AVG     85.44    92.03    87.67     90.76      92.74         arXiv:1412.4446.
+
+
+
+
+                                                        4064
+
+=== PDF 第 8 页 ===
+Arjovsky, M.; Chintala, S.; and Bottou, L. 2017. Wasserstein      Hoffman, J.; Rodner, E.; Donahue, J.; Kulis, B.; and Saenko,
+gan. arXiv:1701.07875.                                   K. 2014. Asymmetric and category invariant feature trans-
+Ben-David, S.; Blitzer,  J.; Crammer, K.; and Pereira, F.      formations for domain adaptation. IJCV.
+2007.  Analysis of representations for domain adaptation.      Huang, J.; Smola, A. J.; Gretton, A.; Borgwardt, K. M.;
+In NIPS.                                                           Sch¨olkopf, B.; et al. 2007. Correcting sample selection bias
+Ben-David,  S.;  Blitzer,  J.; Crammer,  K.; Kulesza,  A.;     by unlabeled data. NIPS.
+Pereira, F.; and Vaughan, J. W.  2010. A theory of learn-      Kandemir, M.  2015.  Asymmetric transfer learning with
+ing from different domains. Machine learning.                 deep gaussian processes. In ICML.
+Blitzer, J.; Dredze, M.; Pereira, F.; et al. 2007. Biographies,      Long, M.; Wang, J.; Ding, G.; Sun, J.; and Yu, P. S. 2013.
+bollywood, boom-boxes and blenders: Domain adaptation      Transfer feature learning with joint distribution adaptation.
+for sentiment classiﬁcation. In ACL.                             In The IEEE International Conference on Computer Vision
+Bolley, F.; Guillin, A.; and Villani, C. 2007.  Quantitative      (ICCV).
+concentration inequalities for empirical measures on non-      Long, M.; Cao, Y.; Wang, J.; and Jordan, M. 2015. Learn-
+compact spaces. Probability Theory and Related Fields.          ing transferable features with deep adaptation networks. In
+Bousmalis, K.; Trigeorgis, G.; Silberman, N.; Krishnan, D.;     ICML.
+and Erhan, D. 2016. Domain separation networks. In NIPS.      Long, M.; Wang, J.; Cao, Y.; Sun, J.; and Philip, S. Y. 2016.
+Chen, M.; Xu, Z.; Weinberger, K.; and Sha, F.   2012.     Deep learning of transferable representation for scalable do-
+Marginalized denoising autoencoders for domain adapta-     main adaptation. TKDE.
+tion. arXiv:1206.4683.                                     Luo,  L.; Wang, X.; Hu,  S.; Wang,  C.; Tang,  Y.; and
+Chen, M.; Chen, Y.; and Weinberger, K. Q. 2011. Automatic      Chen, L.  2017.  Close yet distinctive domain adaptation.
+feature decomposition for single view co-training. In ICML.      arXiv:1704.04235.
+Chen, M.; Weinberger, K. Q.; and Blitzer, J.  2011.  Co-      Mansour, Y.; Mohri, M.; and Rostamizadeh, A. 2009. Do-
+training for domain adaptation. In NIPS.                     main adaptation with multiple sources. In NIPS.
+Chu, W.-S.; De la Torre, F.; and Cohn, J. F. 2013. Selective      Narayanan, H., and Mitter, S. 2010. Sample complexity of
+transfer machine for personalized facial action unit detec-       testing the manifold hypothesis. In NIPS.
+tion. In CVPR.                                                Pan, S. J., and Yang, Q. 2010. A survey on transfer learning.
+Courty, N.; Flamary, R.; Tuia, D.; and Rakotomamonjy, A.     IEEE Transactions on knowledge and data engineering.
+2017. Optimal transport for domain adaptation. IEEE trans-      Redko, I.; Habrard, A.; and Sebban, M.  2016.  Theoret-
+actions on pattern analysis and machine intelligence.               ical analysis of domain adaptation with optimal transport.
+Courty, N.; Flamary, R.; and Tuia, D. 2014. Domain adap-      arXiv:1610.04420.
+tation with regularized optimal transport. In ECML/PKDD.                                                              Rozantsev,  A.;  Salzmann,  M.;  and  Fua,  P.    2016.
+Donahue, J.; Jia, Y.; Vinyals, O.; Hoffman, J.; Zhang, N.;     Beyond  sharing  weights  for  deep domain  adaptation.
+Tzeng, E.; and Darrell, T. 2014. Decaf: A deep convolu-      arXiv:1603.06432.
+tional activation feature for generic visual recognition.  In                                                           Sun, B., and Saenko, K.  2016.  Deep coral: Correlation
+ICML.                                                            alignment for deep domain adaptation. In ECCV 2016 Work-
+Duan, L.; Xu, D.; and Chang, S.-F. 2012. Exploiting web      shops. Springer.
+images for event recognition in consumer videos: A multiple                                                           Sun, B.; Feng, J.; and Saenko, K. 2016. Return of frustrat-
+source domain adaptation approach. In CVPR. IEEE.                                                                 ingly easy domain adaptation. In AAAI.
+Ganin, Y.; Ustinova, E.; Ajakan, H.; Germain, P.; Larochelle,                                                          Tzeng, E.; Hoffman, J.; Zhang, N.; Saenko, K.; and Darrell,
+H.; Laviolette, F.; Marchand, M.; and Lempitsky, V. 2016.                                                                    T. 2014. Deep domain confusion: Maximizing for domain
+Domain-adversarial training of neural networks. JMLR.                                                                   invariance. arXiv:1412.3474.
+Glorot, X.; Bordes, A.; and Bengio, Y. 2011. Domain adap-                                                          Tzeng,  E.; Hoffman,  J.;  Saenko,  K.; and  Darrell,  T.
+tation for large-scale sentiment classiﬁcation: A deep learn-                                                           2017.    Adversarial  discriminative domain  adaptation.
+ing approach. In ICML.                                                            arXiv:1702.05464.
+Gong, B.; Shi, Y.; Sha, F.; and Grauman, K. 2012. Geodesic                                                                        Villani, C. 2008. Optimal transport: old and new.
+ﬂow kernel for unsupervised domain adaptation. In CVPR.
+                                                             Weiss, K.; Khoshgoftaar, T. M.; and Wang, D.  2016. AIEEE.
+                                                             survey of transfer learning. Journal of Big Data.
+Goodfellow,  I.; Pouget-Abadie,  J.; Mirza, M.; Xu,  B.;
+                                                        Zhuang, F.; Cheng, X.; Luo, P.; Pan, S. J.; and He, Q. 2015.Warde-Farley, D.; Ozair, S.; Courville, A.; and Bengio, Y.
+                                                            Supervised representation learning: Transfer learning with2014. Generative adversarial nets. In NIPS.
+                                                        deep autoencoders. In IJCAI.
+Gretton, A.; Borgwardt, K. M.; Rasch, M. J.; Sch¨olkopf, B.;
+and Smola, A. 2012. A kernel two-sample test. JMLR.
+Gulrajani, I.; Ahmed, F.; Arjovsky, M.; Dumoulin, V.; and
+Courville, A. 2017. Improved training of wasserstein gans.
+arXiv:1704.00028.
+
+
+
+
+                                                        4065

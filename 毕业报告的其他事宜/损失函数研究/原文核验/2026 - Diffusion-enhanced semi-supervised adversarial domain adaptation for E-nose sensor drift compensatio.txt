@@ -1,0 +1,741 @@
+
+
+=== PDF 第 1 页 ===
+                                                   Sensors & Actuators: B. Chemical 462 (2026) 139995
+
+                                                 Contents lists available at ScienceDirect
+                       Sensors and Actuators: B. Chemical
+
+
+                                            journal homepage: www.elsevier.com/locate/snb
+
+
+Diffusion-enhanced semi-supervised adversarial domain adaptation for
+E-nose sensor drift compensation
+Zequn Li a,b, Mingzhi Jiao a,b,c,*, Yuanli Heng e, Lina Zheng c, Van Duy Nguyen d,
+Duc Hoa Nguyen d   , Chu Manh Hung d
+a the State and Local Joint Engineering Laboratory of Perception Mine, China University of Mining and Technology, Xuzhou 221116, China
+b School of Information and Control Engineering, China University of Mining and Technology, Xuzhou 221116, China
+c School of Safety Engineering, China University of Mining and Technology, Xuzhou 221116, China
+d School of Material Science and Engineering, Hanoi University of Science and Technology, Hanoi 10000, Viet Nam
+e School of Automation, Chongqing University, Chongqing 40044, China
+
+
+A R T I C L E  I N F O                  A B S T R A C T
+
+Keywords:                                  The drift phenomenon of gas sensors severely undermines their long-term stability, leading to distributional
+Drift compensation                                       shifts between the source and target domains and significantly degrading recognition performance. To address
+Diffusion model                                         this issue, we propose a semi-supervised adversarial domain adaptation method that integrates diffusion features
+Pseudo-label self-training                                              with pseudo-label self-training (DP-SAD). In the feature extraction stage, a diffusion model is incorporated withAdversarial domain adaptation                                                  time-step embeddings and multilayer residual structures to learn multi-scale and robust representations. During
+                                                 the self-training stage, a pseudo-label mechanism based on temperature scaling and uncertainty constraints is
+                                               designed to effectively exploit unlabeled target-domain data. Furthermore, in the domain adaptation stage,
+                                                    adversarial training and distribution alignment losses are introduced to achieve a domain-invariant feature
+                                                   space. Experimental results on multiple public electronic-nose datasets demonstrate that the proposed method
+                                                 achieves superior drift compensation performance, significantly outperforming traditional domain adaptation
+                                              approaches and ablation baselines. The average classification accuracies under short-term drift, long-term drift,
+                                          and inter-instrument scenarios reach 92.0%, 87.0% and 95.9%, respectively, highlighting the method’s strong
+                                                   generalization capability across complex drift conditions.
+
+
+1. Introduction                                                         systematic deviation in sensor responses to the same gas sample over
+                                                                           time, across environments, or under varying operational conditions [13,
+  An electronic nose (E-nose) is an artificial sensing system that mimics     14]. This results in inconsistencies between sensor outputs and the
+the human olfactory mechanism [1–3]. It typically consists of a gas     actual gas concentrations, leading  to performance degradation  in
+sensor array, a signal acquisition module, and pattern recognition al­     pattern recognition models and severely hindering system stability and
+gorithms. Compared with traditional analytical instruments such as gas      reliability. From a mechanistic viewpoint, drift arises from various
+chromatography–mass spectrometry (GC–MS), E-noses offer advantages     sources, including time-dependent drift [12], environmental drift [15],
+including low cost, fast response, compact size, and portability, and     external interference [16], and inter-device drift [17]. At the data level,
+have been widely applied in diverse domains such as food quality     these forms of drift manifest as a progressive distributional shift between
+monitoring [4,5], environmental pollution detection [6,7], industrial     the source and target domains, invalidating the decision boundaries
+process safety evaluation [8,9], and disease diagnosis [10,11]. With     learned during training in practical applications [18].
+advances in sensor fabrication and intelligent algorithms, E-noses have       To mitigate sensor drift induced by temporal and environmental
+become a promising platform for intelligent gas-sensing applications.       variations, existing studies can be broadly categorized into two ap­
+   However, one of the significant challenges limiting the long-term     proaches: hardware-based and software-based. Hardware solutions rely
+deployment of E-noses is sensor drift [12]. Sensor drift refers to a    on material optimization, encapsulation, and temperature/humidity
+
+
+ * Corresponding author at: the State and Local Joint Engineering Laboratory of Perception Mine, China University of Mining and Technology, Xuzhou 221116,
+China.
+    E-mail address: mingzhijiao@cumt.edu.cn (M. Jiao).
+https://doi.org/10.1016/j.snb.2026.139995
+Received 10 November 2025; Received in revised form 12 January 2026; Accepted 15 April 2026
+Available online 16 April 2026
+0925-4005/© 2026 Elsevier B.V. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+
+=== PDF 第 2 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+
+
+
+
+Fig. 1. (a) Pre-training with a diffusion feature extractor, a domain discriminator, and a task classifier. Backpropagation updates shared layers. (b) Pseudo-label self-
+training: temperature scaling, dynamic thresholding, and entropy-based filtering produce filtered pseudo-labels, which are then merged with source labels. (c)
+Adversarial training with task and domain classifiers; the total loss is Ltotal = Ltask + Ladv + LMMD + Lvar.
+
+compensation [19–21], but often  suffer from high cost and poor     datasets. Furthermore, Chen et al. [27] integrated marginal and condi­
+generalization.   In   contrast,  software-based  methods—built  on     tional  distribution  alignment  with  manifold  preservation  and
+data-driven modeling and pattern recognition—have gained main­     conditional-entropy pseudo-label filtering, improving classification ac­
+stream attention due to their low price, flexibility, and scalability.     curacy by 7.41%, 2.30%, and 11.60% across long-term and short-term
+Representative  examples  include  feature  normalization,  subspace      drift scenarios. Similarly, Chen et al. [28] employed RevGrad-based
+learning, and calibration transfer techniques [22–24].                      adversarial training with nonlinear subspace projection to jointly opti­
+   In recent years, transfer learning and adversarial learning have    mize discriminability and domain invariance. To address scenarios
+opened new avenues for addressing this problem. One line of research    where target-domain data are  unavailable, domain  generalization
+jointly performs deep feature extraction and domain alignment; for    frameworks have been developed to learn domain-invariant represen­
+instance, Pan et al. [25] aligned unlabeled target domains via a feature     tations. It is worth noting that existing drift compensation strategies can
+extractor   and   domain   discriminator,   achieving   97.5–100%    be broadly divided into target-data-dependent and target-free para­
+drift-compensation accuracy and notable cross-domain regression im­     digms, depending on whether unlabeled target-domain samples are
+provements on benchmark datasets. Another line focuses on decoupling     accessible during adaptation. Target-free approaches aim to eliminate
+feature and label information, such as the label-decoupled subspace     the need for target-domain data and are attractive for continuous
+learning method proposed by Wang et al. [26], which explicitly sepa­    deployment under strict data-access constraints or specific drift as­
+rates label semantics before alignment and is validated on two public    sumptions [29,30]. However, under long-term drift and inter-device
+
+                                                                        2
+
+=== PDF 第 3 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+Table 1
+Composition of Dataset A, including batch indices, measurement months, and the number of samples (individual gas exposure measurements) per gas category in each
+batch.
+  Batch          month                 Ethanol            Ethylene         Ammonia           Acetaldehyde           Acetone           Toluene              total
+  1                1,2                  83              30               70                98                   90              74              445
+  2                 3,4,8,9,10           100             109              532               334                  164               5             1244
+  3               11,12,13            216             240              275               490                  365               0             1586
+  4               14,15                12              30               12                43                   64               0              161
+  5             16                  20              46               63                40                   28               0              197
+  6                17,18,19,20          110              29              606               574                  514             467             2300
+  7             21                 360             744              630               662                  649             568             3613
+  8               22,23                40              33              143                30                   30              18              294
+  9               24,30               100              75               78                55                   61             101              470
+  10            36                 600             600              600               600                  600             600             3600
+
+drift scenarios, the statistical properties of sensor responses may deviate     Table 2
+substantially from those observed in the source domain, making purely     Experimental settings (evaluation protocols) for long-term and short-term drift
+target-free assumptions difficult to satisfy in practice. In such cases,    on Dataset A.
+leveraging unlabeled target-domain data  collected during  routine         Settings              Drift type           Source domain           Target domain
+operation or periodic recalibration enables more reliable feature align­                                                                                                  Setting 1          Long-term           Batch 1                 Others
+ment and drift compensation. In addition, Jiang et al. [31]proposed an         Setting 2           Short-term          Batch i                   Batch(i + 1)
+adversarial minimax model to reduce the distribution gap between
+drifted and non-drifted data, while Heng  et  al. [32] employed a
+semi-supervised adversarial adaptation approach to enhance robustness     generalization and  robustness. Comprehensive  experiments  across
+and accuracy in practical gas detection tasks. Jiang et al. [33] further     multiple public E-nose datasets confirm the superiority of the proposed
+introduced a semi-supervised domain-adaptation CNN with multi-level    method for drift compensation.
+feature  fusion, MMD  pretraining,  and  center   loss,  effectively       The main contributions of this paper are summarized as follows:
+improving both discriminability and cross-domain robustness. Despite
+these advances, achieving robust generalization under limited labels,      1. We propose a diffusion-based feature extractor that leverages a
+severe distribution shifts, and noisy conditions remains a core challenge        multilayer residual architecture and time-step embeddings to cap­
+in E-nose drift compensation.                                                  ture multi-scale discriminative features robust to noise and distri­
+   Meanwhile, diffusion probabilistic models have recently demon­        butional shifts, thereby enhancing cross-domain generalization.
+strated remarkable potential in multi-modal generation and feature      2. We  design  a  semi-supervised  self-training  strategy combining
+learning due to their unique noise injection and progressive denoising        pseudo-labeling and uncertainty constraints to effectively utilize
+mechanisms [34,35]. This process resembles a multi-scale denoising        unlabeled target-domain data, reducing dependence on labeled
+autoencoder, enabling the extraction of highly stable and discriminative       samples while ensuring label reliability.
+representations [36,37]. In cross-domain detection  tasks, diffusion      3. We introduce adversarial training with distribution alignment losses
+models have been employed as feature extractors—e.g., He et al. [38]        to explicitly minimize the domain discrepancy in feature space,
+combined intermediate  diffusion  representations with a two-stage        enabling domain-invariant  representation  learning  for  accurate
+alignment strategy, achieving more consistent recognition across do­        adaptation and drift compensation.
+mains. In source-free adaptation scenarios, Chopra et al. [39] proposed
+the DM-SFDA framework, which generates pseudo-source samples from       The remainder of this paper is organized as follows: Section 2 pre­
+target data  via  diffusion modeling, demonstrating strong domain     sents the proposed DP-SAD model, detailing its core modules, including
+generalization capabilities. Similarly, Stracke et  al. [40] developed     the diffusion feature extractor, pseudo-label self-training strategy, and
+CleanDIFT, which enhances feature independence from noise and     semi-supervised adversarial adaptation mechanism. Section 3 presents
+time-step  variance through  unsupervised  fine-tuning,  significantly     experimental setups, results, and ablation analyses on two public data­
+improving performance across multiple benchmarks. These findings      sets. Section 4 provides an in-depth discussion and analysis of the re­
+suggest    that   introducing    diffusion   models    into   E-nose      sults. Finally, Section 5 concludes the paper.
+drift-compensation frameworks may  substantially enhance  feature
+robustness and cross-domain generalization.                               2. Methods
+   To address challenges such as insufficient target labels, significant
+domain discrepancies, and noise interference, this study presents a novel     2.1. Overview of the DP-SAD framework
+hybrid framework that integrates diffusion-based feature extraction,
+pseudo-label self-training, and semi-supervised adversarial adaptation.       The proposed method comprises three core modules: a diffusion-
+The proposed approach leverages a  multi-layer  residual  diffusion    based feature extractor, a pseudo-label self-training module, and a
+network with dynamic  time-step modeling  to  extract  multi-scale     semi-supervised adversarial training module. The overall structure of
+discriminative features, improving cross-domain robustness. Further­     the DP-SAD model  is illustrated in Fig. 1. The algorithm operates
+more, by combining pseudo-label self-training with adversarial domain    through a three-stage training process, consisting of the pre-training,
+alignment, the framework effectively exploits unlabeled data and learns      self-training, and adversarial training phases. The pre-training phase
+domain-invariant  features. Compared  with  existing methods, our     involves initially training the model on labeled source-domain data to
+approach introduces systematic advancements in feature modeling,     establish a robust feature foundation. Self-training phase: Pseudo-label
+label generation, and domain adaptation, significantly improving both     generation and self-training are then applied to effectively exploit un­
+                                                                          labeled target-domain data. During  this process, an early-stopping
+
+
+
+
+
+                                                                        3
+
+=== PDF 第 4 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+criterion based on validation performance  is employed to prevent     small local perturbations but also to large, non-stationary distribution
+overfitting. Adversarial training phase: Finally, adversarial learning and      shifts, which are commonly observed in long-term sensor drift scenarios.
+distribution alignment are performed to further enhance the model’s     In contrast to denoising autoencoders that aim to reconstruct clean in­
+domain generalization and drift compensation capabilities. The detailed     puts from corrupted observations, the diffusion-based feature extractor
+algorithmic workflow is summarized in Algorithm 1.                        in DP-SAD is not optimized for signal reconstruction, but for exploring a
+                                                                     broader neighborhood of the feature space through repeated stochasticAlgorithm 1.  Diffusion-based Semi-supervised Adversarial Transfer                                                                          perturbations and residual refinement. This process encourages theLearning
+
+
+
+
+
+2.2. Diffusion feature extractor                                              extraction of drift-invariant and robust representations that generalize
+                                                                              better across target domains. Specifically, input features are normalized
+   The diffusion model introduces Gaussian noise to the data in a for­    and linearly projected for numerical stability, then combined with time-
+ward process and trains a neural network to reverse this process for     step embeddings and processed through multi-layer residual diffusion
+noise removal. The forward diffusion process can be formulated as:         blocks. Each block corresponds to a distinct noise scale, enabling the
+  √     √                                            model to learn robust, multi-scale representations that capture both
+xt       =̅̅̅̅̅̅̅̅̅̅̅̅̅  1 −βt xt−1  +̅̅̅̅   βt ϵt, ϵt ∼N(0, I)                               (1)     discriminative and noise-invariant characteristics. During training, the
+                                                                    time step t is randomly sampled to simulate varying levels of pertur­whereβtis the noise variance at time step t, and ϵt denotes Gaussian noise                                                                            bation, improving  feature  generalization and  transfer  robustness.independently sampled at each step. During the denoising (reverse)                                                                        Further architectural details of the diffusion feature extractor are pro­process, the network fθ(xt, t) learns to recover the original data x0 or the                                                                     vided in Section 1 of the Supporting Information.noise ϵ0 from the noisy sample xt. Mathematically, the reverse process is                                                               Our diffusion feature extractor employs a multi-layer fully connectedexpressed as:                                                                              diffusion model (DiffusionModel), where each layer comprises a linear
+fθ(xt, t) ≈ϵ                                                          (2)     transformation, Layer Normalization (LayerNorm), SiLU activation, and
+       √    √                                                      residual connections. A Time Embedding module maps the randomly
+where xt    =̅̅̅̅̅   αt x0    +̅̅̅̅̅̅̅̅̅̅̅̅̅  1 −αt ϵ. The model is trained by minimizing the    sampled time step t into a vector with the same dimension as the input
+reconstruction error between the predicted and true noise, typically     features and adds  it to the feature representation to model noise-
+using a mean squared error (MSE) loss.                                dependent variations. Through hierarchical residual aggregation, the
+   Inspired by the diffusion mechanism, we designed a diffusion-based    model extracts multi-scale features under varying noise levels, and the
+feature extractor that learns feature representations at multiple noise      final output combines both original and diffusion-enhanced represen­
+levels, thereby enhancing robustness and discriminability. Instead of     tations. The diffusion process in the feature extractor can be mathe­
+directly generating data, the proposed extractor utilizes features learned     matically formulated as:
+under varying noise intensities to improve the generalization ability                                                                        h0 = InputProj(x) + TimeEmbed(t)                                  (3)across domains. Compared with conventional noise-based regulariza­
+tion  strategies such  as Gaussian noise augmentation or dropout,                                                                                  hi+1 = hi + ResBlocki(hi), i = 0, 1, …, 5                              (4)diffusion-based perturbations introduce a structured and progressive
+noise injection process across multiple time steps. This design allows the       f = OutputProj(h6)                                                  (5)
+feature extractor to learn representations that are invariant not only to
+
+
+                                                                        4
+
+=== PDF 第 5 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+2.3. Pseudo-label self-training                                            During mixed training with both labeled and pseudo-labeled data,
+                                                                        the model adaptively updates the confidence and temperature parame­
+   The pseudo-label self-training mechanism aims to effectively exploit      ters, gradually relaxing the selection criteria to maintain pseudo-label
+unlabeled target-domain data, thereby enhancing the model’s adapta­      reliability and minimize the negative impact of noisy labels.
+tion capability to target distributions. Pseudo-labels are generated by
+predicting the target samples using the current model and adjusting the                                                                                 2.4. Semi-supervised adversarial trainingprediction confidence via temperature-scaled softmax, defined as:
+       /
+P(Y∣X) = softmax(z                   T) =                            exp(zi/T)/                              (6)    egyIntothisfurtherwork,reducewe adoptthe featurea semi-superviseddistribution adversarialdiscrepancytrainingbetweenstrat­the           ∑
+                              exp(zj   T)                                 source and target domains, thereby enhancing the model’s  trans­
+                                                                      j                                                    ferability and generalization capability. Building upon the pre-training
+                                                              and self-training stages, the proposed framework jointly optimizeswhere T denotes the temperature parameter and C is the number of                                                                         multiple loss components, including task loss, domain adversarial loss,categories. When T < 1, the probability distribution becomes sharper;                                         MMD distribution alignment loss, and variance minimization loss, aswhen T > 1, it becomes smoother. By tuning T, the confidence sharpness                                                                     formulated below:of pseudo-labels can be adjusted, ensuring the selection of more reliable
+high-confidence samples. For each unlabeled target sample, its confi­   L total = L task + λadvL adv + λMMDL MMD + λVarL Var                  (14)
+dence is defined as:
+                                                              where  λadv, λMMD, and  λVar are weighting coefficients that can be
+Confidence(x) = maxi p(yi∣x) = maxi softmax(zi/T)                   (7)     dynamically adjusted during training.
+   The pseudo-label assignment criterion is expressed as:                  The task loss ensures accurate classification for both labeled source-
+          {                                             domain samples (xs, ys) and pseudo-labeled target-domain samples (xt,
+                    argmaxip(yi∣x),   if Confidence(x) > τ                                                                                              yt), and is defined as the cross-entropy loss:PseudoLabel(x) =                                                                     (8)                      None,            otherwise
+                                                L task = E(xs,ys)∼D s[ −logp(ys∣xs)] + E(xt,ˆyt)∼D t[ −logp(̂y t∣xt)]          (15)
+where τ is the confidence threshold, which is dynamically adjusted
+during training.                                                 where p(y|x) denotes the softmax output of the task classifier, the
+   To further improve prediction stability and mitigate label noise,    domain  adversarial  loss  enforces  feature-level domain  invariance
+Monte Carlo (MC) Dropout and entropy-based filtering are incorporated.    through gradient reversal. A domain discriminator D(⋅) is trained to
+MC Dropout estimates predictive uncertainty by performing K stochastic     distinguish between source and target  features, while the feature
+forward passes (with Dropout enabled) for each input sample, yielding a     extractor  f(⋅) learns to confuse the discriminator. The adversarial
+set of predictions:                                                          objective is given by:
+                                                            + Ext∼D t[ −log(1 −D(f(xt)))]          (16){p(1)(y∣x), p(2)(y∣x), …, p(K)(y∣x)}                                     (9)   L adv = Exs∼D s[ −logD(f(xs))]
+   The predictive uncertainty is defined as:                                  This adversarial interaction aligns the feature distributions between
+                                                                        the two domains. To further minimize the discrepancy between domain
+             1 ∑K                                                                                 distributions, we employ the Maximum Mean Discrepancy (MMD) loss,Uncertainty(x) =                         Var(p(k)(y|x))                             (10)           K k=1                                                  expressed as:
+                                                                                                                                                 2
+where Var(⋅) denotes variance. This metric quantifies the model’s con­   L MMD = ‖Exs∼D s[ϕ(f(xs))] −Ext∼D t[ϕ(f(xt))]‖                      (17)
+fidence dispersion across multiple stochastic inferences. The entropy of                                                           Where ∅(•) is the kernel embedding function used to measure the meanthe predictive distribution is defined as:                                                                          distance between source and target distributions in the reproducing
+     ∑C                                                        kernel Hilbert space. Additionally, a variance minimization loss  isEntropy(x) = −      p(yi∣x)logp(yi∣x)                              (11)                                                                       incorporated to constrain the intra-domain feature dispersion, formu­
+                     i=1                                                          lated as:
+where C is the number of classes and p(yi|x) is the predicted probability   L Var = ‖Var(f(xs)) −Var(f(xt))‖                                 (18)
+for class c. Higher entropy values indicate greater prediction uncer­
+tainty. The final pseudo-label selection integrates confidence, uncer­       By  jointly optimizing these objectives, the adversarial training
+tainty, and entropy constraints as follows:                           mechanism strengthens  feature-level domain  invariance,  alleviates
+                                                                               distributional bias, and enhances consistency between the two domains.
+
+
+
+        {
+                True,    if Confidence(x) > τ ∧Uncertainty(x) < τu ∧Entropy(x) < τe                                                                                                                                       (12)Selected(x) =                 False,                           otherwise
+
+
+                                                                      Consequently, the model achieves improved adaptation performance
+Where τu and τe denote the respective thresholds for confidence, un­    and drift compensation capability across varying temporal and instru­
+certainty, and entropy. The confidence threshold τ  is dynamically    mental conditions.
+adjusted during training as:
+                                                                           3. Experimentsτ(t) = max(τmin, τ0⋅γt)                                           (13)
+                                                                The proposed DP-SAD framework aims to address the data distri­Where τ0 is the initial threshold, γ is the decay rate, and τmin is the lower                                                                      bution shift in electronic-nose (E-nose) systems caused by sensor agingbound.
+
+                                                                        5
+
+=== PDF 第 6 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+
+
+
+
+Fig. 2. The principal component analysis (PCA) diagram for different batches in dataset A. All subplots are displayed using the same axis scales and a shared PCA
+projection (fitted on Batch 1) to ensure fair visual comparison across batches. Tick labels are omitted in individual subplots for visual clarity while maintaining
+identical axis ranges.
+
+Table 3
+Results of Dataset A (setting 1), unit: %. For DP-SAD, batch-wise accuracies are reported from a representative run to facilitate comparison with prior literature, while
+the Average value is computed as mean ± standard deviation over three independent runs under identical experimental settings.
+  Method              2           3           4           5           6           7           8           9           10           Average
+  SVMrbf                81.91         70.55         70.81         67.00         84.78         55.36         44.90         61.06         47.03         64.82
+  SVMPCA               61.06         73.00         41.25         69.90         75.12         58.67         45.05         45.20         52.04         57.92
+ ELM                  83.99         57.03         60.63         56.63         66.81         49.70         40.27         30.92         44.10         54.45
+ DRCA [41]            89.15         92.69         87.58         95.94         86.52         60.25         62.24         72.34         52.00         77.63
+ TDACNN [30]          89.56         83.83         77.64         75.63         74.36         62.08         75.10         60.85         50.88         72.22
+ EMAD [31]            89.63         95.52         86.34         92.89         96.48         78.63         87.76         83.40         66.33         86.33
+ MPC-CNN [33]         85.06         84.79         80.10         75.58         95.16         71.28         64.04         62.12         66.37         76.06
+  SAD-CNN [32]         87.20         87.70         81.25         76.02         92.69         74.45         76.11         68.44         58.24         78.01
+  1D-CNN               82.43         77.02         72.50         75.00         87.61         65.05         60.94         63.41         54.36         70.92
+  DP-SAD              88.66        98.61        90.41        79.49        98.04        87.21        79.86        88.06        74.35        87.00±0.32
+
+and environmental variations, including temperature, humidity, and     3.1.  First experiment
+pressure. To evaluate the effectiveness of DP-SAD in sensor  drift
+compensation, experiments were conducted on two publicly available     3.1.1. Dataset A: long-term sensor drift dataset
+datasets from the  University  of  California,  Irvine (UCI) Machine       The first dataset, referred to as Dataset A, is a long-term sensor drift
+Learning Repository. This section presents the datasets, preprocessing     dataset comprising 13,910 samples collected over three years by Ver­
+procedures, experimental settings, implementation details, and perfor­     gara et al. The E-nose system used in this dataset consists of an array of
+mance discussions.                                             16 metal-oxide gas sensors, each providing eight descriptive features,
+                                                                         including both transient and steady-state dynamic features. As a result,
+                                                                  each  sample  is  represented  by  a  feature  vector  of  dimension
+                                                            8 × 16 = 128 [12]. For easier analysis and reproducibility, the dataset
+                                                                           divides all gas measurements collected across the three years into ten
+
+Table 4
+Results of Dataset A (setting 2), unit: %. For DP-SAD, batch-wise accuracies are reported from a representative run to facilitate comparison with prior literature, while
+the Average value is computed as mean ± standard deviation over three independent runs under identical experimental settings.
+  Method             1–2          2–3          3–4          4–5          5–6          6–7          7–8          8–9         9–10         Average
+  SVMrbf                78.52         90.54         84.38         65.31         60.33         78.96         65.87         83.37         15.89         69.24
+  SVMPCA               56.96         79.24         50.63         57.65         49.11         71.48         50.17         95.58         26.29         59.68
+ ELM                  78.84         70.79         78.75         66.84         71.34         68.94         56.31         77.61         30.68         66.68
+ DRCA [41]            89.15         98.11         95.03         69.54         50.87         78.94         65.99         84.04         36.31         74.22
+ TDACNN [30]          89.56         97.46         87.58         94.68         73.90         80.18         78.43         83.19         47.64         81.40
+ EMAD [31]            89.63         98.61         90.06         98.98         95.39         88.96         96.60         94.89         50.81         89.32
+ MPC-CNN [33]         85.06         92.88         96.13         94.71         74.31         76.86         90.20         88.38         40.10         82.07
+  SAD-CNN [32]         89.56         97.46         87.58         94.68         73.90         80.18         78.43         83.19         47.64         81.40
+  1D-CNN               81.45         73.25         83.20         75.74         70.59         73.75         86.90         77.43         31.08         72.60
+  DP-SAD              88.66        97.35        90.62        93.88        96.17        94.38        95.22        89.34        84.69        92.03±0.23
+
+                                                                        6
+
+=== PDF 第 7 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+Table 5                                                                                                     xi −E(x)Measurement schedule and sample distribution of Dataset B across sensor units      xi =                                                           (19)
+and gas types.                                                                    σ(x)
+          Days         Ethylene    Ethanol   Methane   Carbon          Total     where E(x) and σ(x) represent the mean and standard deviation of the                                                   Monoxide                                                                                feature, respectively. In addition, to better visualize the drift behavior
+  Unit1    4,10,15,21   40        40       40        40            160       before and after normalization, Principal Component Analysis (PCA)
+  Unit2    1,7,11,16    40        40       40        40            160      was applied to the processed data. The first two principal components,  Unit3    2,8,14,17    40        40       40        40            160
+  Unit4    3,9         20        20       20        20             80      which explained the largest variance, were selected for visualization.
+  Unit5    18,22       20        20       20        20             80      The PCA scatter plots for Dataset A are shown in Fig. 2. As illustrated,
+                                                                        the distribution shift between batches becomes progressively more
+                                                                pronounced over time, confirming the presence of long-term drift.chronological batches, as detailed in Table 1. Each numeral in the gas
+columns represents the number of individual sensor-response samples                                                                                 3.1.3.  Results on dataset Acollected under exposure to the corresponding gas within the given                                                                The primary objective of the proposed method is to enhance the gasbatch.                                                                                  classification accuracy of electronic-nose systems; therefore, classifica­   The ten batches were collected over approximately three years, with                                                                             tion accuracy is used as the primary performance evaluation metric. Toan average interval of about three to four months between consecutive                                                                    demonstrate the superiority of the proposed DP-SAD framework onbatches. These intervals are approximate and follow the original dataset                                                                        Dataset A, a series of comparative experiments was conducted againstcollection protocol, reflecting natural sensor aging and environmental                                                                            several representative baseline models, such as SVM (RBF), SVM (PCA),variations rather than strictly controlled sampling times. The temporal                                                           ELM, and 1D-CNN. The detailed model configurations and parameterinformation is used only to define batch order and is not explicitly used                                                                                settings for these baseline algorithms are provided in Section 2 of theas an input to the proposed model. Therefore, the batch index reflects                                                                     Supporting Information. Furthermore, to validate the reliability andchronological order rather than strictly uniform temporal spacing. To                                                                         robustness of the proposed model, additional comparisons were madesimulate different types of drift phenomena, two distinct experimental                                                                    with  several  existing  drift-compensation and domain  adaptationconfigurations are defined, as summarized in Table 2.                                                                   methods, including DRCA [41], TDACNN [30], EMAD [31], SAD-CNN   Setting 1 corresponds to a long-term drift evaluation protocol, where                                                                           [32], and MPC-CNN [33]. As shown in Table 3, under Setting 1 (long-­Batch 1 is used as the source domain and all subsequent batches are                                                                 term drift setting), the proposed DP-SAD achieved the highest classifi­treated as target domains to evaluate performance degradation over                                                                          cation accuracy of 87.18% on Dataset A. Among the existing methods,extended time periods.                                                EMAD achieved the second-best accuracy of 86.33%, which is still lower   Setting 2 represents a consecutive-batch drift evaluation protocol,                                                                    than that of DP-SAD. Similarly, under Setting 2 (short-term drift setting),where each batch i is used as the source domain and the immediately                                                                        the results presented in Table 4 indicate that DP-SAD also outperformedfollowing batch (i + 1) is treated as the target domain, simulating short-                                                                                            all benchmark approaches, reaching a highest accuracy of 92.26%. Therange temporal drift between adjacent calibration shifts.                                                                    high classification accuracy observed at later batches reflects the effec­
+                                                                             tiveness of drift compensation under severe distribution shifts, and does3.1.2. Data preprocessing                                                                      not imply that the sensors remain physically undegraded after long-term   The E-nose dataset comprises signals from 16 gas sensors (e.g.,                                                                   deployment.  In  practical  application  scenarios,  the  notion  of anTGS2600, TGS2610), each with a distinct sensitivity range. For each                                                                         “acceptable”   level   of   sensor    drift    is   highly   task-   andsensor, eight features (including both steady-state and transient char­                                                                        application-dependent and  is  typically defined by domain-specificacteristics) are extracted. Due to variations in sensor sensitivities and                                                              measurement requirements  rather than by a  universal numericallong-term operation over 36 months (10 batches), the response distri­                                                                            threshold. For example, safety-critical applications such as industrialbutions differ significantly among batches, potentially leading to insta­                                                                              toxic gas detection or medical diagnostics generally impose muchbility during model training. To mitigate the influence of varying data                                                                                       stricter accuracy constraints than non-critical tasks such as long-termscales and to ensure consistent feature magnitudes, Z-score normaliza­                                                                      indoor air quality monitoring. Therefore, the present work does nottion was applied to all features. This standardization minimizes feature-                                                                     attempt to define a fixed drift tolerance threshold, but instead focuses onlevel  variance  and  enhances  model  generalization  across  time-                                                                         evaluating  whether  learning-based  models  can  maintain  reliabledependent drift conditions. Each feature was normalized to have a                                                                           discriminative performance under progressively severe  distributionzero mean and unit variance according to:                                                                                          shifts.
+
+
+
+
+
+                                    Fig. 3. The principal component analysis (PCA) diagram for different batches in dataset B.
+
+                                                                        7
+
+=== PDF 第 8 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+Table 6
+Results of Dataset B, unit: %. For DP-SAD, batch-wise accuracies are reported from a representative run to facilitate comparison with prior literature, while the Average
+value is computed as mean ± standard deviation over three independent runs under identical experimental settings.
+  Method           U1-U2         U1-U3         U1-U4         U1-U5         U5-U1         U5-U2         U5-U3         U5-U4          Average
+  SVMrbf              96.25           89.38           86.25           70.00           71.88           71.25           67.50           86.25           79.85
+  SVMlinear            98.75           90.63           88.75           70.00           76.88           73.75           63.13           92.50           81.80
+  SVMsigmoid          47.50           54.36           66.25           47.50           48.75           48.13           46.25           46.25           50.62
+  SVMPCA             98.75           85.63           83.75           70.00           88.75           87.50           80.00           83.75           84.77
+ ELM                98.13           84.38           97.50           66.25           88.13           88.13           69.38           83.75           84.46
+  1D-CNN            95.83           92.19           96.88           95.31           91.15           90.62           86.98           94.53           92.94
+  DP-SAD            98.75          97.50          96.25          95.00          95.68          96.25          93.75          95.00          95.85±0.18
+
+                                                              To evaluate the performance of the proposed DP-SAD model in
+Table 7                                                               handling instrumental offset phenomena, two experimental scenarios
+Experimental results of all cases in dataset B, unit: %.                       were designed:
+  Source Domain     Target Domain                                Average
+                                                                                 1. Scenario 1: Unit 1 is used as the source domain, while Units 2, 3, 4,                U1      U2      U3      U4      U5                                                                and 5 serve as the target domains.
+ U1                         -         98.75     97.50     96.25     95.00     96.88          2. Scenario 2: Unit 5 is used as the source domain, while Units 1, 2, 3, U2               97.50       -         95.00     96.25     91.25     95.00
+ U3               98.12     96.25       -         92.50     95.00     95.46          and 4 are assigned as the target domains.
+ U4               98.75     93.75     91.25       -         97.50     95.31
+ U5               95.68     96.25     93.75     95.00       -         95.17          3.2.2. Data preprocessing
+                                                                        For Dataset B, the raw time-series data were collected over a period
+                                                                              of 22 days, reflecting the temporal variations in sensor responses within3.2. Second experiment                                                                        the gas-sensing instruments. The data remain relatively stable across
+                                                                           time, without pronounced outliers or extreme values. Therefore, a3.2.1. Dataset B: dual gas sensor array dataset                                                         Min–Max normalization procedure was adopted to scale all sensor-   The second dataset, referred to as Dataset B, consists of experimental                                                                      response values into the range of [0, 1], ensuring consistency acrossmeasurements obtained from five replicated sensor arrays, each con­                                                                                different measurement units. The normalization process is defined astaining eight gas sensors. The specific measurement periods for each                                                                              follows:sensor unit are summarized in Table 5. [42] Note that samples from Unit
+5 under methane exposure were excluded due to signal corruption    x =  x −xmin                                                   (20)
+caused by acquisition errors. In practical E-nose applications, the focus is         xmax −xmin
+often on the sensor response behavior when exposed to specific target        This normalization helps mitigate scale differences between sensors
+gases. Therefore, for each experiment, we extracted response signals of    and preserves the relative relationships of temporal dynamics. The two-
+the first 30 s to evaluate the proposed method. Because the sampling     dimensional scatter plot of responses across different sensor units is
+duration is relatively short, long-term drift effects are not considered in     illustrated in Fig. 3, clearly demonstrating the variations between
+this   dataset.   Instead,  the  main   objective   is   to   investigate     instruments.
+instrument-related drift, i.e., the inter-device variation between iden­
+tical sensor arrays.
+
+
+
+
+
+                                                       Fig. 4. Model structures for Dataset A and Dataset B.
+
+                                                                        8
+
+=== PDF 第 9 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+Table 8                                                                 Table 10
+Module ablation results (%) of DP-SAD across datasets and evaluation settings     Computational cost and resource usage of DP-SAD.
+(average accuracy).                                                                                      Item                                                    Value (batch 2–7-10)
+  Dataset      Setting            w/o          w/o Pseudo-        Full DP-                                                                                              Total parameters                                       396,296 (~0.396 M)                                      Diffusion        label           SAD                                                                                      Avg. training time per epoch                               0.22–0.23 s
+  Dataset      Setting 1 (long-      78.15          86.32            87.18               Total pretraining time (100 epochs)                        26.45–27.39 s
+   A         term)                                                                                 Self-training time                                         7.03–19.66 s
+  Dataset      Setting 2(short-      84.04          88.92            92.23             Peak GPU memory (training)                               1.21–1.39 GB
+   A         term)                                                                   Avg. inference latency (per sample)                        0.015–0.026 ms
+  Dataset B    Cross-device         95.45          95.08            96.02             Peak GPU memory (inference)                          ~1.39 GB
+
+                                                            128 dimensions, which  is  first batch-normalized and then passed
+Table 9                                                             through the diffusion model. The diffusion model consists of a flattened
+Summary of ablation results (%) for different loss functions across datasets and                                                                                 layer, a linear projection, a time embedding, six residual diffusionevaluation settings.                                                                             blocks, and an output projection layer. The diffusion model output is
+  Dataset      Setting         MMD      MVD     MMD+MVD         combined with the residual projection output, and the resulting features
+                                   (Avg)         (Avg)        (Avg)                are then fed into both the task classifier and the domain discriminator.
+  Dataset A    Setting 1 (long-       84.89        84.73       87.18              Both classifiers adopt a two-layer fully connected network with ReLU
+              term)                                                            activation and Dropout regularization.  Dataset A    Setting 2(short-       87.67        89.64       92.26
+              term)                                                        For Dataset B, a similar network structure was used (Fig. 4b), with
+  Dataset B    Cross-device          91.25        90.00       96.02                modifications tailored to its time-series characteristics. Specifically, a
+                                                                             three-layer convolutional neural network (CNN) was combined with a
+                                                                                 six-layer residual network for temporal feature extraction. The task
+3.2.3.  Results on dataset B                                                         classifier comprises three fully connected layers to classify four gas
+   As presented in Table 6, the proposed DP-SAD achieved the highest                                                                              types, while the domain discriminator consists of four fully connected
+classification accuracy of 96.02% on Dataset B, demonstrating its strong     layers for domain classification. A dynamic dimensionality computation
+capability  in compensating  for  inter-instrument  drift. Among the                                                             mechanism was introduced to automatically adapt feature dimensions,
+comparative methods, 1D-CNN achieved the highest performance with     thereby avoiding the need for manual configuration. The detailed
+an accuracy of 92.94%, which, however, remains lower than that ob­                                                                   hyperparameter settings for Datasets A and B are provided in Section 4
+tained by DP-SAD. To provide a clearer illustration of the instrumental     of the Supporting Information (Tables S1–S4).
+offset phenomena among different devices, we evaluated the proposed
+method across all experimental configurations. The complete classifi­                                                                                 3.4. Ablation studycation results for all cases in Dataset B are summarized in Table 7,
+confirming the superior robustness and adaptability of DP-SAD across                                                              To validate the effectiveness of each component in the proposeddifferent sensor arrays.                                                            method and to assess its overall performance advantage, a series of
+                                                                           ablation experiments was conducted. For clarity and ease of comparison,
+3.3. Implementation details                                               the main manuscript focuses on summary results, while the complete
+                                                                       batch-wise tables are moved to Section 5 of the Supporting Information.
+    All algorithms in this study were implemented using Python 3.9     In each experiment, only one key module was removed or replaced,
+within the PyCharm 2024.1 Integrated Development Environment     while all other configurations and parameters remained identical to
+(Community Edition). Experiments were conducted on a workstation     ensure fair comparison. The specific experimental settings are summa­
+running Windows 11 (x64) with an Intel Core i7-12700F CPU, an NVI­     rized as follows:
+DIA GeForce GTX 3060 Ti GPU, and 32 GB of RAM. The proposed neural
+network models were developed and trained using the PyTorch frame­      • Full DP-SAD: The complete DP-SAD framework, including diffusion-
+work, leveraging GPU acceleration for efficient training.                    based feature extraction, domain adversarial learning, and pseudo-
+   The number of diffusion steps and residual blocks is determined         label self-training.
+empirically by balancing robustness and computational efficiency. Pre­      • w/o Diffusion: The diffusion model was removed, and a 1D-CNN was
+liminary experiments show that a moderate number of steps provides       used as the feature extractor instead.
+sufficient perturbation diversity under sensor drift, while additional      • w/o Pseudo-label: The pseudo-label self-training mechanism was
+steps or blocks yield marginal gains with increased training cost.        omitted, and only labeled source-domain data were used for training.
+Therefore, this configuration is adopted across all experiments. During
+implementation, the network architectures were adjusted for different       As shown in Table 8, the complete DP-SAD model achieved classi­
+datasets as described in Section 2. In the diffusion feature extraction     fication accuracies of 87.18%, 92.26%, and 96.02% on Dataset A
+stage, six residual diffusion blocks and time-step embedding were     (Setting 1), Dataset A (Setting 2), and Dataset B, respectively. Compared
+employed to obtain multi-scale representations. The semi-supervised     with the w/o Diffusion variant, these results demonstrate performance
+pseudo-label  self-training strategy employed dynamic thresholding,    improvements of 9.03%, 7.96%, and 0.57%, confirming the effective­
+combined with temperature scaling, Monte Carlo Dropout, and entropy-     ness and  superiority  of  the  diffusion-based  feature  extractor  in
+based filtering, to ensure the reliability of pseudo-labels. An early-    enhancing feature robustness and discriminability.
+stopping criterion was applied, terminating training once the valida­        In addition, to further improve the model’s stability and reliability,
+tion accuracy showed no improvement over several consecutive epochs.    we introduced a semi-supervised learning strategy based on pseudo-
+In the adversarial training stage, a multi-loss joint optimization strategy     label refinement, which generates more reliable pseudo-labeled sam­
+was employed, where the total loss consisted of task loss, domain     ples to enhance generalization and training efficiency.
+adversarial loss, MMD loss, and variance minimization loss, with dy­       To verify the contribution of this refinement module, experiments
+namic weighting adjustments made during training.                    were conducted on both datasets, with results summarized in Table 8.
+   For Dataset A, the model architecture follows the structure described    From the comparison, it can be observed that for Dataset A (Setting 1),
+in the methodological framework (Fig. 4a). The input feature vector has     the model without pseudo-label self-training achieved an accuracy of
+
+                                                                        9
+
+=== PDF 第 10 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+
+
+
+
+Fig. 5. Performance comparison of the baseline and convolutional methods across multiple tasks, demonstrating the improvement achieved after introducing
+convolutional layers.
+
+86.32%, while the proposed DP-SAD attained 87.18%. In Setting 2, the     consideration for practical electronic nose systems. Many E-nose plat­
+w/o Pseudo-label model reached 88.92%, whereas DP-SAD achieved    forms operate under limited computational resources. In DP-SAD, it is
+92.26%, indicating that pseudo-label refinement effectively improves     therefore important to distinguish between the offline calibration stage
+model accuracy and generalization.                                 and the online inference stage. Although the proposed framework in­
+   During adversarial training, we jointly employed Maximum Mean     troduces additional computational overhead during training due to
+Discrepancy (MMD) and variance minimization losses to align the     diffusion-based feature extraction and domain adaptation, this cost is
+feature distributions between the source and target domains. To validate     incurred  offline or  periodically during scheduled  recalibration or
+the rationale of this design, ablation comparisons were conducted using     maintenance, rather than during continuous operation. Once calibration
+either MMD loss or variance loss as the alignment objective. The results,      is completed, inference involves only a forward pass through a compact
+presented in Table 9, clearly show that the combined use of MMD and    network with approximately 0.396 M parameters, resulting in light­
+variance minimization consistently achieved higher classification ac­    weight computation and low memory consumption Table 10. Conse­
+curacy on both Datasets A and B, compared with using either loss     quently, DP-SAD is not intended for continuous on-device training in
+independently. These results demonstrate the rationality and necessity     severely resource-constrained platforms, but is well suited for practical
+of combining both losses to ensure optimal domain alignment and     E-nose deployments where calibration can be performed offline and
+improved drift compensation performance.                                inference is executed under limited computational budgets.
+
+3.5. Computational complexity and deployment considerations                4. Discussion
+
+   The computational footprint of DP-SAD was evaluated on an NVIDIA       The  proposed  semi-supervised  adversarial  domain  adaptation
+RTX 3060 Ti GPU using representative target-domain adaptation runs    method, which integrates diffusion features and pseudo-label  self-
+covering early drift (Batch 2), mid-term drift (Batch 7), and extreme     training, demonstrates significant performance improvements in cross-
+long-term drift (Batch 10, 36 months). The proposed framework con­    domain classification tasks involving time-series sensor data. In terms
+tains 396,296 (~0.396 M) trainable parameters in total.                    of model design, based on the characteristics of the datasets, we intro­
+   During pretraining, the average epoch time ranged from 0.22 s to    duced convolutional layers into the architecture used for Dataset B to
+0.23 s, resulting in a total training time of approximately 26.45–27.39 s    enhance temporal feature extraction capability. To verify the effective­
+for 100 epochs. The peak GPU memory usage during training ranged     ness of this modification, we conducted an additional set of comparative
+from 1.21 GB to 1.39 GB, with a CPU memory footprint of approxi­     experiments on Dataset B. In the baseline configuration, the model
+mately 230 MB. During self-training, the total adaptation time ranged     directly utilized the raw time-series features with an output dimension
+from 7.03 s to 19.66 s, depending on the number of iterations, with an     of 24,024. In contrast, the enhanced configuration employed convolu­
+average iteration time of approximately 0.46 s and peak GPU memory     tional layers for automatic feature extraction, and the output dimension
+usage of ~1.33 GB. During inference, the average per-sample latency    was computed dynamically. As shown in Fig. 5, before introducing the
+ranged from 0.015 ms to 0.026 ms, with GPU utilization below 51% and     convolutional layers, the model exhibited relatively stable performance
+peak GPU memory usage of approximately 1.39 GB, indicating a light­     across most tasks but showed noticeable differences among individual
+weight inference pipeline. Since the network architecture remains fixed,     tasks. After incorporating convolutional feature extraction, both the
+these results demonstrate that the computational cost of DP-SAD is     overall accuracy and task-level consistency improved significantly—the
+stable across different target domains, even under extreme long-term    performance variation between tasks was greatly reduced, reflecting
+drift and large-scale balanced data.                                        stronger generalization ability and robustness. These results clearly
+   Beyond raw computational metrics, deployment feasibility is a key     validate the rationality and effectiveness of incorporating convolutional
+
+                                                                        10
+
+=== PDF 第 11 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+
+
+
+
+Fig. 6. The figure illustrates the feature variations across different diffusion timesteps, comprising four subplots: (a) the trend of feature mean values; (b) the
+distribution of standard deviations; (c) the comparison of cosine similarities; and (d) the joint distribution of mean and standard deviation.
+
+
+
+
+
+                         Fig. 7. Experimental results of DP-SAD on dataset A before and after self-training: (a) setting 1 and (b) setting 2.
+
+
+
+                                                                        11
+
+=== PDF 第 12 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+
+
+
+
+Fig. 8. Here are the confusion matrix graphs for different batches before and after adversarial learning in dataset A:(a) Confusion matrix graph of batch 1→ batch 2
+after adversarial learning, (b) Confusion matrix graph of batch 1→ batch 2 before adversarial learning, (c) Confusion matrix graph of batch 1→ batch 10 after
+adversarial learning, (d) Confusion matrix graph of batch 1→ batch 10 before adversarial learning. Categories 1–6 were Ethanol, Ethylene, Ammonia, Acetaldehyde,
+Acetone, and Toluene.
+
+feature enhancement for Dataset B.                                             intensities, avoiding extreme drifts. In Fig. 6(b), the feature standard
+   By introducing the diffusion model, the feature extractor can learn     deviation generally increases with the diffusion step, showing noticeable
+more robust and generalized representations under varying noise levels,     fluctuations at specific points. This suggests that as noise levels rise, the
+effectively alleviating the transfer barrier caused by distribution dis­     feature distribution becomes more dispersed, and the model effectively
+crepancies between the source and target domains. The results of abla­     perceives the change in noise intensity, leading to more diverse feature
+tion experiments confirm that incorporating the diffusion-based feature     expressions. As shown in Fig. 6(c), most diffusion steps exhibit high
+extractor significantly improves target-domain classification accuracy,     cosine similarity values (> 0.92) between the extracted and original
+verifying its unique advantage in feature modeling.                          features. This demonstrates that even under relatively high noise levels,
+   To further analyze and verify the feature variation patterns and     the model maintains a strong correlation between the learned and
+robustness of the diffusion model across different time steps, we con­     original representations, reflecting excellent robustness. However, a
+ducted a distributional sampling analysis of the time variable t. For the      slight drop in similarity (e.g., at t = 800) indicates that extreme noise
+same input sample, we sampled diffusion steps at t = 100, 200, 300, …,    may cause more substantial representation shifts. Finally, Fig. 6(d)
+900. The corresponding test data from the long-term drift dataset have    shows that the joint distribution of feature mean and standard deviation
+been included in Section 6 of the Supporting Information. Subsequently,    remains within a reasonable range, without any abnormal outliers. The
+we visualized the feature distributions in target domain 2, as illustrated    uniform color distribution indicates that the model achieves feature
+in Fig. 6, which shows the variation in extracted features across different     diversity and continuity across different noise conditions. Overall, these
+diffusion steps. From Fig. 6(a), it can be observed that the feature mean     results demonstrate that the diffusion model significantly enhances
+fluctuates  slightly across diffusion  steps, but the overall variation     feature generalization and transfer robustness, enabling the DP-SAD
+amplitude remains limited. This indicates that the diffusion model    framework to maintain stable performance even under substantial
+maintains stable control over feature mean values under different noise    domain shifts.
+
+
+                                                                        12
+
+=== PDF 第 13 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+
+
+
+
+Fig. 9. The confusion matrix graphs for different units before and after adversarial learning in dataset B:(a) Confusion matrix graph of unit 1→ unit 2 before
+adversarial learning, (b) Confusion matrix graph of unit 1→ unit 2 after adversarial learning, (c) Confusion matrix graph of unit 5→ unit 1 before adversarial learning,
+(d) Confusion matrix graph of unit 5→ unit 1 after adversarial learning. Categories 1–4 are Ethylene, Ethanol, Methane, and Carbon Monoxide.
+
+   The self-training process also presents several challenges. First, the     results in Fig. 7, which shows model performance on Dataset A under
+quality of pseudo-labels directly affects the effectiveness of self-training.    two different scenarios, with and without the self-training stage. As
+If the initial model performs poorly in the target domain, it may generate    shown in all categories, the model incorporating self-training (Post-
+many incorrect pseudo-labels, leading to error accumulation and self-     training) consistently outperforms the version without it (Pre-training),
+reinforcing  bias. To address  this  issue, the proposed method  in­    with particularly notable improvements in  specific categories. For
+corporates  multiple  filtering  mechanisms,  including  temperature     example, in Setting 1, the Post-training curve lies entirely above the Pre-
+scaling,  uncertainty  estimation, and dynamic  thresholding, which     training curve, indicating that the self-training mechanism effectively
+collectively improve the reliability of pseudo-labels. Second, the self-    enhances the model’s adaptability and generalization to target-domain
+training process  is relatively sensitive to hyperparameters (such as     data. Similarly, in Setting 2, the incorporation of self-training leads to
+confidence threshold and temperature parameter), which must be tuned     higher and more stable classification accuracy across most classes. The
+experimentally. In future work, more intelligent pseudo-label selection      stability of the pseudo-label self-training process is further analyzed
+strategies or semi-supervised consistency regularization methods could    through the evolution of validation accuracy over training iterations on
+be explored to enhance the stability and effectiveness of self-training     representative target domains, as reported in Section 7 of the Supporting
+further.                                                               Information (Fig. S2).
+   Experimental results demonstrate that introducing the pseudo-label       Most deep learning–based domain adaptation methods consist of two
+self-training mechanism significantly improves classification perfor­    fundamental stages. In the first stage, features are learned from the
+mance in the target domain. By dynamically selecting high-confidence     source domain to ensure high classification accuracy on labeled source-
+and low-uncertainty target-domain samples for iterative training, the    domain samples—this is the primary area where this study introduces an
+model gradually adapts to the target-domain distribution and achieves     innovative design. In the second stage, the objective is to confuse the
+effective knowledge transfer from the source domain to the target     feature distributions between the source and target domains, such that
+domain. To visually illustrate this advantage, we plotted comparative     the trained classifier can generalize to the target domain without explicit
+
+
+                                                                        13
+
+=== PDF 第 14 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+retraining. To achieve this, adversarial learning is incorporated into the    Declaration of Competing Interest
+training process. The underlying principles and initial exploration of this
+strategy have been presented in our previous work.                      The authors declare the following financial interests/personal re­
+   To verify the effectiveness of combining the diffusion model with     lationships which may be considered as potential competing interests
+adversarial training, we conducted comprehensive tests on both Dataset    Mingzhi Jiao reports financial support was provided by National Natural
+A and Dataset B, with detailed test data provided in Section 8 of the     Science Foundation of China. Mingzhi Jiao reports financial support was
+Supporting Information. To visually demonstrate the drift-compensation     provided by National Major Science and Technology Projects of China. If
+capability of the proposed method, we constructed confusion matrices     there are other  authors, they declare  that they have no known
+under different experimental conditions. For the long-term drift dataset    competing financial interests or personal relationships that could have
+(Dataset A), we analyzed the settings of Batch 1 → Batch 2 and Batch 1 →    appeared to influence the work reported in this paper.
+Batch 10 under Setting 1. As shown in Fig. 8, the classification confusion
+matrices with and without adversarial learning clearly reveal the effect    Acknowledgment
+of the adversarial component. Without adversarial learning, when the
+model is trained solely with source-domain data and pseudo-labels, its        This work was supported in part by the National Major Science and
+performance on the target domain degrades significantly. This indicates    Technology Projects of China under Grant 2024ZD1004505, in part by
+that, in the absence of an adversarial mechanism, the learned features     the  National  Natural  Science  Foundation  of China under  Grant
+are biased toward the source domain and fail to adapt to the target    62204260, in part by Vietnam National Foundation for Science and
+domain distribution. Similarly, for Dataset B, we analyzed the cases of    Technology Development (NAFOSTED) under grant number 103.02-
+Unit 1 → Unit 2 and Unit 5 → Unit 1, as illustrated in Fig. 9. It can be     2024.15.
+observed that after integrating adversarial learning, classification per­
+formance in the target domain improves substantially, and inter-domain    Appendix A. Supporting information
+confusion decreases. Figs. 8 and 9 together demonstrate that adversarial
+training  effectively mitigates the distribution discrepancy between       Supplementary data associated with this article can be found in the
+source and target domains, thereby enhancing model transferability.     online version at doi:10.1016/j.snb.2026.139995.
+From these analyses, it can be concluded that combining adversarial
+learning with the DP-SAD framework offers significant advantages in    Data availability
+drift compensation  for electronic-nose systems, thereby improving
+robustness and cross-domain generalization. We note that the proposed       Data will be made available on request.
+framework belongs to target-data-dependent domain adaptation, while
+target-free strategies address different deployment assumptions.          References
+
+5. Conclusion                                                                         [1]  L. Ren, G. Cheng, W. Chen, P. Li, Z. Wang, Advances in drift compensation                                                                                               algorithms for electronic nose technology, SR 44 (2024) 733–745, https://doi.org/
+                                                                                        10.1108/SR-06-2024-0554.
+   This paper proposes a semi-supervised adversarial domain adapta­       [2]  J.-Y. Kim, S.P. Bharath, A. Mirzaei, H.W. Kim, S.S. Kim, Classification and
+tion method that integrates diffusion-based feature extraction and           concentration estimation of CO and NO2 mixtures under humidity using neural
+pseudo-label self-training to address the sensor  drift compensation            network-assisted132153, https://doi.org/10.1016/j.jhazmat.2023.132153.pattern recognition analysis, J. Hazard. Mater. 459 (2023)
+problem in electronic-nose systems. By introducing a diffusion model,       [3] W. Ni, T. Wang, Y. Wu, X. Chen, W. Cai, M. Zeng, J. Yang, N. Hu, Z. Yang,
+the proposed approach enhances the robustness and generalization             Classification and concentration predictions of volatile organic compounds using
+capability  of  feature  representations. Combined  with  a domain-          an electronic nose based on xgboost-random forest algorithms, IEEE Sens. J. 24                                                                                         (2024) 671–678, https://doi.org/10.1109/JSEN.2023.3304355.
+adversarial mechanism and a pseudo-label self-training strategy, the       [4] H. Shi, M. Zhang, B. Adhikari, Advances of electronic nose and its application in
+method effectively alleviates the domain discrepancy between the            fresh foods: a review, Crit. Rev. Food Sci. Nutr. 58 (2018) 2700–2710, https://doi.
+source and target distributions, enabling more reliable cross-domain          org/10.1080/10408398.2017.1327419.                                                                                           [5]  L. Lu, Z. Hu, X. Hu, D. Li, S. Tian, Electronic tongue and electronic nose for food
+knowledge  transfer.  Comprehensive  ablation  experiments  further            quality and safety, Food Res. Int. 162 (2022) 112214, https://doi.org/10.1016/j.
+verify the contribution of each key module—namely, the diffusion           foodres.2022.112214.
+feature extractor, adversarial learning, and self-training—to the overall       [6] A. Bieganowski, G. J´ozefaciuk, L. Bandura, G. Guz, W. Łag´od, Franus, Evaluation of                                                                                       hydrocarbon soil pollution using E-nose, Sensors 18 (2018) 2463, https://doi.org/
+performance improvement. Experimental results demonstrate that the          10.3390/s18082463.
+proposed DP-SAD framework consistently outperforms recent state-of-       [7] P. Arroyo, F. Mel´endez, J.I. Su´arez, J.L. Herrero, S. Rodríguez, J. Lozano, Electronic
+the-art algorithms and multiple ablation variants across different drift           nose with digital gas sensors connected via bluetooth to a smartphone for air                                                                                                     quality measurements, Sensors 20 (2020) 786, https://doi.org/10.3390/
+scenarios. Despite the promising results, several limitations remain,          s20030786.
+including model complexity, training efficiency, and the quality of       [8]  S. Yang, H. Zhang, Z. Li, S. Duan, J. Yan, Identification of industrial exhaust based
+pseudo-labels. Future work will focus on optimizing the diffusion ar­          on an electronic nose with an interleaved grouped residual convolutional
+chitecture, developing more intelligent pseudo-label selection mecha­           compressionorg/10.1016/j.sna.2023.114692.network, Sens. Actuators A Phys. 363 (2023) 114692, https://doi.
+nisms, and exploring the scalability and applicability of the proposed       [9] Y. Li, Z. Wang, T. Zhao, H. Li, J. Jiang, J. Ye, Electronic nose for the detection and
+framework in large-scale and diverse real-world scenarios.                           discrimination of volatile organic compounds: application, challenges, and
+                                                                                                      perspectives, TrAC Trends Anal. Chem. 180 (2024) 117958, https://doi.org/
+                                                                                              10.1016/j.trac.2024.117958.
+CRediT authorship contribution statement                                  [10]  J. Peng, H. Mei, R. Yang, K. Meng, L. Shi, J. Zhao, B. Zhang, F. Xuan, T. Wang,
+                                                                                                      T. Zhang, Olfactory diagnosis model for lung health evaluation based on pyramid
+   Lina Zheng: Supervision. Van Duy Nguyen: Validation. Duc Hoa           pooling and SHAP-based dual encoders, ACS Sens 9 (2024) 4934–4946, https://                                                                                              doi.org/10.1021/acssensors.4c01584.
+Nguyen: Supervision, Investigation. Chu Manh Hung: Visualization,      [11] T. Ma, Z. Chang, N. Zhang, H. Xu, Application of electronic nose technology in the
+Supervision. Zequn Li: Writing – original draft, Visualization, Software,            diagnosis of gastrointestinal diseases: a review, J. Cancer Res. Clin. Oncol. 150
+Methodology, Formal analysis, Data curation, Conceptualization. Min­           (2024) 401, https://doi.org/10.1007/s00432-024-05925-w.                                                                                      [12] A. Vergara, S. Vembu, T. Ayhan, M.A. Ryan, M.L. Homer, R. Huerta, Chemical gas
+gzhi Jiao: Writing – review & editing, Supervision, Funding acquisition,            sensor drift compensation using classifier ensembles, Sens. Actuators B Chem.
+Conceptualization.  Yuanli  Heng:  Methodology,  Data  curation,          166167 (2012) 320–329, https://doi.org/10.1016/j.snb.2012.01.074.
+Conceptualization.                                                                 [13]  S. Feng, F. Farha, Q. Li, Y. Wan, Y. Xu, T. Zhang, H. Ning, Review on smart gas                                                                                                 sensing technology, Sensors 19 (2019) 3760, https://doi.org/10.3390/s19173760.
+
+
+
+                                                                        14
+
+=== PDF 第 15 页 ===
+Z. Li et al.                                                                                                                        Sensors and Actuators: B. Chemical 462 (2026) 139995
+
+[14] T. Liu, L. Guo, M. Wang, C. Su, D. Wang, H. Dong, J. Chen, W. Wu, Review on        [37] V.T. Truong, L.B. Dang, L.B. Le, Attacks and defenses for generative diffusion
+     algorithm design in electronic noses: challenges, status, and trends, Intell. Comput.            models: A comprehensive survey, ACM Comput. Surv. 57 (2025) 1–44, https://doi.
+     2 (2023) 0012, https://doi.org/10.34133/icomputing.0012.                              org/10.1145/3721479.
+[15]  S. Robbiani, B.J. Lotesoriere, R.L. Dellac`a, L. Capelli, Physical confounding factors      [38] B. He, Y. Ji, Q. Ye, Z. Tan, L. Wu, Generalized diffusion detector: Mining robust
+      affecting gas sensors response: a review on effects and compensation strategies for             features from diffusion models for domain-generalized detection, arXiv preprint
+      electronic nose applications, Chemosensors 11 (2023) 514, https://doi.org/                 arXiv:2503.02101, 2025. https://doi.org/10.48550/arXiv.2503.02101.
+     10.3390/chemosensors11100514.                                                  [39]  S. Chopra, S. Kothawade, H. Aynaou, A. Chadha, Source-free domain adaptation
+[16] H. Mahdavi, S. Rahbarpour, S.-M. Hosseini-Golgoo, H. Jamaati, Reducing the               with diffusion-guided source data generation, arXiv preprint arXiv:2402.04929,
+      destructive effect of ambient humidity variations on gas detection capability of a            2024. https://doi.org/10.48550/arXiv.2402.04929.
+     temperature modulated gas sensor by calcium chloride, Sens. Actuators B Chem.       [40] N. Stracke, S.A. Baumann, K. Bauer, F. Fundel, B. Ommer, CleanDIFT: Diffusion
+     331 (2021) 129091, https://doi.org/10.1016/j.snb.2020.129091.                              features without noise, arXiv preprint arXiv: 2412.03439, 2025. https://doi.
+[17] A. Rudnitskaya, Calibration update and drift correction for electronic noses and             org/10.48550/arXiv.2412.03439.
+      tongues, Front Chem. 6 (2018) 433, https://doi.org/10.3389/fchem.2018.00433.       [41]  L. Zhang, Y. Liu, Z. He, J. Liu, P. Deng, X. Zhou, Anti-drift in E-nose: a subspace
+[18] D. Lei Zhang, Zhang, Domain adaptation extreme learning machines for drift                 projection approach with drift reduction, Sens. Actuators B Chem. 253 (2017)
+     compensation in E-nose systems, IEEE Trans. Instrum. Meas. 64 (2015) 1790–1801,           407–417, https://doi.org/10.1016/j.snb.2017.06.156.
+     https://doi.org/10.1109/TIM.2014.2367775.                                        [42]  S. De Vito, E. Esposito, M. Salvato, O. Popoola, F. Formisano, R. Jones, G. Di
+[19] M. Cai, S. Xu, X. Zhou, H. Lu, Electronic nose humidity compensation system based             Francia, Calibrating chemical multisensory devices for real world applications: an
+     on rapid detection, Sensors 24 (2024) 5881, https://doi.org/10.3390/s24185881.            in-depth comparison of quantitative machine learning approaches, Sens. Actuators
+[20] N. Sol`a-Penafiel, X. Manyosa, E. Navarrete, J. Ramos-Castro, V. Jim´enez,                B Chem. 255 (2018) 1191–1210, https://doi.org/10.1016/j.snb.2017.07.155.
+      S. Bermejo, I. Gracia, E. Llobet, M. Domínguez-Pumar, Acceleration and drift
+      reduction of MOX gas sensors using active sigma-delta controls based on dielectric                                                                       Zequn Li received the B.S. degree in Electronic Information from Zhengzhou University of      excitation, Sens. Actuators B Chem. 365 (2022) 131940, https://doi.org/10.1016/                                                                                      Technology, Zhengzhou, China, in 2022. He is currently pursuing the M.S. degree in in­     j.snb.2022.131940.                                                                                       formation and communication engineering with China University of Mining and Tech­[21]  J. Yu, D. Wang, V.V. Tipparaju, F. Tsow, X. Xian, Mitigation of humidity                                                                                          nology, Xuzhou, China. His research interests include deep learning, machine olfaction,      interference in colorimetric sensing of gases, ACS Sens 6 (2021) 303–320, https://                                                                             and electronic nose drift compensation.     doi.org/10.1021/acssensors.0c01644.
+[22] M. Cai, S. Xu, X. Zhou, H. Lu, X. Liang, A study on the effect of drift factor on
+      feature optimization in electronic nose detection, Appl. Sci. 14 (2024) 11366,         Mingzhi Jiao received the Ph.D. degree in engineering physics with specialization in
+     https://doi.org/10.3390/app142311366.                                           microsystems technology from Uppsala University, Uppsala, Sweden, in 2017. After
+[23]  J. Yan, F. Chen, T. Liu, Y. Zhang, X. Peng, D. Yi, S. Duan, Subspace alignment based      working for two years in industry, he joined the Research Center of Internet of Things,
+     on an extreme learning machine for electronic nose drift compensation, Knowl.        China University of Mining and Technology, Xuzhou, China, in 2019, where he is currently
+     -Based Syst. 235 (2022) 107664, https://doi.org/10.1016/j.knosys.2021.107664.      an Associate Professor. His research interests include MEMS gas sensors, intelligent al­
+[24] Z. Yi, C. Li, Anti-drift in electronic nose via dimensionality reduction: a                gorithms, and electronic noses.
+      discriminative subspace projection approach, IEEE Access 7 (2019)
+     170087–170095, https://doi.org/10.1109/ACCESS.2019.2955712.                                                                                 Yuanli Heng received the B.S. degree in electronic information from Huaiyin Institute of[25] X. Pan, J. Chen, X. Wen, J. Hao, W. Xu, W. Ye, X. Zhao, A comprehensive gas                                                                                      Technology, Huaian, China, in 2022. She received the M.S. degree in electronic science      recognition algorithm with label-free drift compensation based on domain                                                                             and technology with China University of Mining and Technology, Xuzhou, China,in 2025.      adversarial network, Sens. Actuators B Chem. 387 (2023) 133709, https://doi.org/                                                                                She is currently pursuing the Ph.D. degree in Control Science and Engineering with     10.1016/j.snb.2023.133709.                                                                               Chongqing University, Chongqing, China. Her research interests include deep learning,[26] Z. Wang, S. Duan, J. Yan, A novel label disentangling subspace learning based on                                                                               machine olfaction, and electronic nose drift compensation algorithms.     domain adaptation for drift E-nose data classification, IEEE Sens. J. 23 (2023)
+     23812–23821, https://doi.org/10.1109/JSEN.2023.3305314.
+[27] H. Chen, Q. Wang, P. Huang, G. Lu, Joint distributed manifold preserving domain      Lina Zheng is Professor of Safety Engineering at China University of Mining and Tech­
+     adaptation for drift compensation in E-nose, IEEE Sens. J. 24 (2024) 28287–28299,      nology in Jiangsu, China. She obtained her MS from the Peking University (China) and her
+     https://doi.org/10.1109/JSEN.2024.3421604.                               PhD from University of Cincinnati (US). Then from 2016 to 2019, she worked as a research
+[28] X. Chen, L. Yi, R. Liu, FEDA: a nonlinear subspace projection approach for              fellow at the National Institute for Occupational Safety and Health of the U.S. Centers for
+      electronic nose data classification, IEEE Trans. Instrum. Meas. 72 (2023) 1–11,         Disease Control and Prevention. Her research interests are mainly in the following sub­
+     https://doi.org/10.1109/TIM.2022.3224521.                                                    jects: workplace dust exposure monitoring, aerosol sampling technology, aerosol chemical
+[29] V.K. Gupta, G.S. Bhati, S.K. Lalwani, Sunny, Target-domain data free model-          component online monitoring technology and instrument development, microplasma
+      agnostic-meta-learning framework for time-varying drift correction for E-nose,          spectroscopy and Raman spectroscopy quantitative analysis technology.
+     IEEE Sens. Lett. 9 (2025) 1–4, https://doi.org/10.1109/LSENS.2025.3591494.
+[30] Y. Zhang, S. Xiang, Z. Wang, X. Peng, Y. Tian, S. Duan, J. Yan, TDACNN: Target-                                                                   Van Duy Nguyen is currently working as a researcher at International Training Institute     domain-free domain adaptation convolutional neural network for drift                                                                                                    for Material Science, Hanoi University of Science and Technology (HUST). He received     compensation in gas sensors, Sens. Actuators B Chem. 361 (2022) 131739, https://                                                                    PhD degree from the Department of Electrical and Electronics Engineering at Sung­     doi.org/10.1016/j.snb.2022.131739.                                                                         kyunkwan University, South Korea, in 2011. He is now an associate professor in Physic at[31] Q. Jiang, Y. Zhang, Y. Zhang, J. Liu, M. Xu, C. Ma, P. Jia, An adversarial network                                                                          HUST. His current research interests include nanomaterials, nanofabrications, character­     used for drift correction in electronic nose, Sens. Actuators A Phys. 377 (2024)                                                                                                      izations, and applications to electronic devices, gas sensors, and biosensors.     115720, https://doi.org/10.1016/j.sna.2024.115720.
+[32] Y. Heng, Y. Zhou, D.H. Nguyen, V.D. Nguyen, M. Jiao, An electronic nose drift
+     compensation algorithm based on semi-supervised adversarial domain adaptive      Chu Manh Hung is a associate professor in the Department of Electronic Materials and
+      convolutional neural network, Sens. Actuators B Chem. 422 (2025) 136642,          Components at Hanoi Polytechnic University at present. He completed his PhD in Mate­
+      https://doi.org/10.1016/j.snb.2024.136642.                                                    rials Science from the ECole Polytechnique Alpes de Grenoble and the ESRF Institute in
+[33] K. Jiang, M. Zeng, T. Wang, Y. Wu, W. Ni, L. Chen, J. Yang, N. Hu, B. Zhang,          France in 2014. His Current research direction includes synthesis and study of the struc­
+      F. Xuan, S. Li, A. Shi, Z. Yang, Gas SEnsor Drift Compensation Using Semi-              tural properties of nanostructured semiconductor materials and the application of these
+      supervised Ensemble Classifiers with Multi-level Features and Center Loss, ACS         materials in sensors.
+     Sens (2025), https://doi.org/10.1021/acssensors.4c03655.
+[34]  S. Cho, Y. Jung, N.I. Cho, J.W. Soh, Dataset distillation for super-resolution without     Duc Hoa Nguyen received the Ph.D. degree in materials science and engineering from
+      class labels and pre-trained models, IEEE Signal Process. Lett. Early Access (2025),     Chungnam National University, Daejeon, South Korea, in 2009. Currently, he is a Full
+     https://doi.org/10.1109/LSP.2025.3611694.                                            Professor with the School of Materials Science and Engineering, Hanoi University of Sci­
+[35] Z. Yang, L. Leng, A.B.J. Teoh, B. Zhang, Y. Zhang, Beyond static features: A novel      ence and Technology, Hanoi, Vietnam. He has published more than 150 + SCIE articles.
+     dynamic palmprint verification framework empowered by generative models, IEEE      His research activity has covered a wide range of nanostructured materials from synthesis,
+      Signal Process. Lett. Early Access (2025), https://doi.org/10.1109/                    fundamental, and applications in electronic devices and sensors. Dr. Nguyen is an Advisory
+     LSP.2025.3611328.                                                                         Editorial Board Member of the Journal of Science: Advanced Materials and Devices and
+[36] F.-A. Croitoru, V. Hondru, R.T. Ionescu, M. Shah, Diffusion models in vision: A         Journal of Science and Technology. He is a Vice-President of the Materials Research So­
+      survey, IEEE Trans. Pattern Anal. Mach. Intell. 45 (2023) 10850–10869, https://        ciety of Vietnam. He was awarded the Japan Society for the Promotion of Science
+     doi.org/10.1109/TPAMI.2023.3261988.                                             Fellowship and conducted his research at the National Institute for Materials Science
+                                                                                  (NIMS, Japan) from 2009 to 2011.
+
+
+
+
+
+                                                                        15

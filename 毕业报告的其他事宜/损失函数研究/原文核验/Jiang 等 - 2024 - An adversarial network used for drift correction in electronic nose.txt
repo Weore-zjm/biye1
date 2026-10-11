@@ -1,0 +1,588 @@
+
+
+=== PDF 第 1 页 ===
+                                                    Sensors & Actuators: A. Physical 377 (2024) 115720
+
+                                                 Contents lists available at ScienceDirect
+                       Sensors and Actuators: A. Physical
+
+
+                             journal homepage: www.journals.elsevier.com/sensors-and-actuators-a-physical
+
+
+An adversarial network used for drift correction in electronic nose
+Qingming Jiang a, Yanmei Zhang a, Yiyi Zhang a, Jiefeng Liu a, Min Xu b, Changyou Ma c,
+Pengfei Jia a,*
+a School of Electrical Engineering, Guangxi University, Nanning, China
+b College of Food Science and Bioengineering, Xihua University, Chengdu, China
+c Data Recovery Key Laboratory of Sichuan Province, Neijiang Normal University, Neijiang, China
+
+
+A R T I C L E  I N F O                  A B S T R A C T
+
+Keywords:                                  The electronic nose (E-nose) is an important means for machines to sense odor signals, but it faces a serious
+E-nose                                       problem that limits its development: sensor drift. Drift refers to the long-time and irregular changes in the
+Drift correction                                   response signal of the gas sensor to the same analyte, and it will bring serious performance degradation to the E-Domain adaptation                                                  nose. To reduce the effect of drift, we proposed an entropy minimization model based on adversarial networksDomain adversarial neural networks                                      (EMAD) which reduced the distribution difference between data with and without drift through adversarial
+                                                       training. EMAD consists of a generator and a classifier. To simplify the structure and improve the prediction
+                                                        diversity, the classifier is reused as a discriminator for adversarial training while learning the domain invariant
+                                                    features from the source domain. EMAD reduced the distribution difference between original data and drift data
+                                               while preserving the features for classification. Experiment results on the public dataset showed that EMAD
+                                                       effectively eliminated the performance degradation caused by drift and achieved the highest classification ac-
+                                               curacy compared with other advanced methods.
+
+
+1. Introduction                                                            exhibit inconsistent and unpredictable responses to the same gas signals,
+                                                                         leading to a significant deterioration in the performance of E-nose [10].
+   The electronic nose (E-nose), also called the machine olfactory sys-     This is mainly because when we use machine learning models to predict
+tem, is a tool for machines to perceive environmental odor information.     odors, we always suppose that the training dataset and the test dataset
+E-nose is mainly built up of a sensor array, a machine learning model,     are subjected to the same distribution, but this hypothesis is no longer
+and a hardware system. The sensor array is used to convert the odor     true due to sensor drift. In order to ensure better performance of E-nose,
+signal into a tractable electrical signal, the artificial intelligence model      drift suppression is necessary.
+processes the signal of the gas sensor and outputs the gas concentration       There are two ways to minimize the harm of sensor drift on E-nose.
+or species information, and the hardware system is signal processing    One is to improve the stability of gas sensitive materials and reduce the
+units and the computing bearing platform. Benefiting from the advan-     influence of temperature, humidity, and material aging on gas sensitive
+tages of convenience, low cost, and non-invasive detection, E-nose     characteristics. The second is to use algorithms to eliminate drift com-
+played an irreplaceable role in many fields, such as hazardous gas     ponents or drift effects. The second way can be divided into component
+detection [1,2], food production [3], medical and health [4,5], envi-     correction method, model generalization method, and linear projection
+ronmental monitoring [6,7] and warehouse storage [8].                method according to the algorithms they used. The early drift correction
+   Although E-nose is indispensable in many important fields, there is a    methods are mainly component correction methods. In recent years,
+serious problem that limits its use and development: sensor drift. Due to    model  generalization method and  linear  projection method have
+gas sensitive material aging, poisoning caused by a long time being in an     received more attention due to their better correction performance.
+environment with a high concentration of certain gas, environmental       Component  Correction  (CC) method was  first  introduced by
+temperature or humidity changes, manufacturing differences, or other    ARTURSSON et al. [11], including CC based on principal components
+factors, gas sensors will drift [9]. Sensor drift will cause gas sensors to     analysis (PCA-CC) [12], CC based on partial least squares (PLS-CC) [13],
+
+
+ * Corresponding author.
+    E-mail addresses: xiaoming_gxu@qq.com (Q. Jiang), zyanmei2020@163.com (Y. Zhang), zdsizyy@126.com (Y. Zhang), jiefengliu2018@gxu.edu.cn (J. Liu),
+Minxu_sein@163.com (M. Xu), scdr@njtc.edu.cn (C. Ma), Jiapengfei200609@126.com (P. Jia).
+https://doi.org/10.1016/j.sna.2024.115720
+Received 23 April 2024; Received in revised form 1 July 2024; Accepted 17 July 2024
+Available online 19 July 2024
+0924-4247/© 2024 Elsevier B.V. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+
+=== PDF 第 2 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+CC based on independent component analysis (ICA-CC) [14]. These     1) We proposed a sensor drift correction model EMAD which can nar-
+methods regarded the drift as a component that can be removed and       row the distribution gap between data with and without  drift
+assumed that the drift law of each sensor is unrelated to the analyte. The       through adversarial training.
+direction of the drift component of the reference gas was obtained by     2) While significantly narrowing the distribution gap, EMAD avoided
+analyzing the principal component of the reference gas, and then the        the overlap between samples with different labels through condi-
+direction component in the target gas was removed to achieve the         tional entropy and feature norm loss.
+purpose of drift compensation. Liu et al. [15] combined PCA and a     3) EMDA showed excellent performance on target domain data without
+semi-supervised domain adaptation approach and proposed a  drift        accessing labels in the target domain.
+correction method based on domain adaptation which improved the     4) EMAD has a simple structure and a smaller size so that it is easy to
+robustness of E-nose. Lim et al. [16] used the PCA-CC method to elim-        deploy in embedded systems.
+inate the signal drift caused by temperature in fruit maturity evaluation,
+which effectively improved recognition for fruit maturity data. Although       The rest of this paper is organized as follows. Section 2 presents an
+CC is effective in drift correction, its accuracy of the drift direction    overview of domain adversarial neural networks. The details of our
+prediction needs to be further improved. And the way it calculates drift    proposed model EMAD are described in Section 3. Section 4 introduces
+direction is an approximate linear method, which is often out of step     the experiments of EMAD and comparison models on a publicly avail-
+with reality.                                                             able dataset. Section 5 concludes the article.
+   The model generalization methods reduce the negative impact of
+drift by optimizing the internal construction of the classifier or intro-     2. Related work
+ducing more beneficial constraints. Zhang et al. [17] used a small
+amount of labeled target domain data to regularize the training of the     2.1. Domain adversarial neural network
+extreme learning machine and proposed the domain adaptation extreme
+learning machine (DAELM), which can significantly improve the pre-      Domain adversarial neural network (DANN) was first proposed by
+diction effect of the classifier on drift data. Liang et al. [18] proposed a     Yaroslav Ganin et al. [23,24] and applied in unsupervised domain
+novel domain correction and adaptive extreme learning machines     adaptation (UDA) tasks of image classification. DANN contains 4 net-
+(DC-AELM) framework, which is composed of a domain correction part     works: a feature extractor, a discriminator, a classifier, and a gradient
+that reduces the distribution gap between two domains and an AELM     reversal layer (GRL). They are supposed to conduct adversarial training
+part  that  transfers knowledge across decision  level and the  drift    by the objective functions like Eq. (1) and train the classifier according
+correction ability of DC-AELM was verified through experiments. The     to the objective functions like Eq. (2).
+advantage of these methods is that they can effectively reduce the                                                           min max {Exs∼D s log[D(G(xs))] + Ext∼D t log[1 −D(G(xt))]},             (1)impact of drift and significantly improve the generalization ability of the      G   D
+classifier. The disadvantage is that some labels of drift data are necessary       {                   }
+                                                                                                       E(xs,ys)∼D sL ce[C(G(xs)), ys]  ,                                     (2)for model  training,  bringing  inconvenience  to  the  use  due  to    minC
+time-consuming and laborious work in labeling drift data.
+   Linear projection method, which calculates a linear projection ma-    where G, D, and C are generator, discriminator, and classifier, respec-
+trix to map the data before and after drift into a new subdomain, and      tively; D s and D trepresent the source domain and the target domain,
+tries to minimize their difference in the subdomain. Lei Zhang et al. [19]     respectively; L ce is a cross-entropy loss function. Through adversarial
+proposed a drift reduction approach DRCA, which aims to discover a     training as exemplified in Eq. (1) and Eq. (2), the distribution disparity
+latent matrix that projects gas sensor data with and without drift into the    between the source domain and the target domain will be diminished.
+subdomain with more similar distributions. Yi et al. [20] proposed local     Consequently, the classifier acquired domain-invariant features from
+discriminant subspace projection (LDSP) which used label information     source data, which can be applied to the target dataset, thereby
+to maximize the local between-class variance of source data in the latent     increasing the accuracy of the classifier in the target dataset.
+common subspace and simultaneously minimize the local within-class       The feature extractor, the discriminator, and the classifier are made
+variance. Yi et al. [21] also considered the intra and inter-class vari-    up of normal artificial neural networks, while GRL is a bit special. In
+ance of projected samples when calculating the projection matrix, which    forward propagation, GRL is equivalent to an identity function, while in
+reduced the overlap of different categories of data after projection. Liu    backward propagation, a negative sign is added to the gradient. More
+et al. [22] proposed DMDMR to project data into a time-varying sub-     information about GRL can be found in Section 3.4 of this paper. In
+space, which reduced feature size by principal components analysis    DANN, the discriminator is designed to try to identify exactly which
+(PCA) and introduced the Hilbert-Schmidt independence criterion to    domain the features come from, while the feature extractor extracts
+improve classification. The linear projection matrix method effectively     domain-invariant feature information to make it more difficult for the
+reduced the impact of drift. However, Since it does not take into account     discriminator to tell which domain the feature comes from. With the
+the influence of nonlinear factors in drift, its performance still has room     appropriate selection of objective functions, adversarial training will
+for improvement.                                                         ultimately reach a Nash equilibrium point wherein neither the feature
+   In this paper, we proposed an entropy minimization model based on     extractor nor the discriminator can modify their parameters in order to
+adversarial networks (EMAD) to eliminate the effects of sensor drift in E-    approach their respective objectives. At this time, the domain gap is
+nose. Compared with other methods, EMAD does not need labels of drift     greatly reduced, and the classifier trained by source features can achieve
+data and can learn a network for nonlinear projection through adver-     higher performance on target features. Methods such as MAF [25] and
+sarial training. The drift suppression strategy of EMAD is to reduce the    IDF [26] have  also demonstrated the  effectiveness  of adversarial
+difference between distributions of data with and without drift through    methods using GRL in closing the domain gap. Inspired by Wasserstein
+adversarial training and refrain from the overlap between heteroge-    GAN, Jian Shen et al. [27] improved DANN by using the Wasserstein
+neous data through minimization of entropy and feature norm loss.     distance as the adversarial loss function. This improvement can provide
+EMAD can effectively reduce the impact of gas sensor drift, and its    a quantitative discrimination basis for the feature extractor and offer a
+simple structure makes it suitable for resource-constrained embedded     stable gradient during training, which improves the convergence success
+platforms. The main contributions of this article could be summarized as     rate of the adversarial network. Cheng Cheng et al. [28] proposed
+follows:                                            WDDTL used for fault diagnosis of mechanical systems. The above
+                                                               methods have proved the effectiveness of adversarial networks in
+
+
+                                                                        2
+
+=== PDF 第 3 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+reducing the domain gap in theory or experiment.                            self-correlation matrix S ∈ℝnc×nc, where f is the feature of samples (in
+                                                                   our work, f = G(x),x ∼D sor x ∼D t, and G is the generator), C is the
+3. Proposed method                                                               classifier, S = PTP and the prediction matrix P satisfies
+                       ∑nc
+3.1. Problem definition                                                                                             Pi,j = 1, ∀i ∈1, 2, …, m;
+                                                                                                  j=1                                                                  (3)
+                                              > 0, ∀i ∈1, 2, …, m, ∀j ∈1, 2, …, nc.   Sensor drift essentially means that the data distribution has changed.         Pi,j
+We treat the data without drift as source domain data, while data with                                                                The main diagonal elements of S indicate the within-class correlationdrift is considered as target domain data. Then gas sensor drift problem                                                              and the off-diagonal elements represent the between-class correlationbecomes the UDA problem that aims to narrow distribution discrep-                                                                           [30]. Then, the within-class correlation Cw and the between-class cor-
+ancies between these two domains. Given a source dataset Xs =                                                                              relation Cb can be defined as shown in Eq. (4).{      }ns                                 D s and a                         ∑nc   ∑nc xsi, ysi  i=1 with ns samples{  }nt  and labels from the source domain                                    D t.    Cw =       Si,j, Cb =       Si,j.                                            (4)target dataset Xt =  xti  i=1 with nt samples from the target domain
+The data distribution of the two domains is different. The source domain                 i,j=1                    i∕=j
+and the target domain share the same number and type of labels, but       Because the classifier is trained by source data, the predicted results
+labels in the target domain are unavailable. The purpose of this work is    on the source domain typically exhibit a larger Cw and a smaller Cb. This
+to train a model with Xs and Xt to learn features that are domain-     situation is precisely reversed in the target domain. Therefore,  it is
+irrelevant but can be used for classification and achieve as high classi-     feasible to consider Cw −Cb as an indicator to illustrate the difference
+fication accuracy as possible on the target dataset.                     between the two domains. According to Eq. (3), Cw + Cb = m. It is worth
+                                                                       noting that Cw = ‖P‖F, where ‖⋅‖F represents the Frobenius norm. Then,
+                                                                                                                                             −  Cb = 2‖P‖F  −  m. Meanwhile, we have P = C(f), so 2‖C(f)‖F −m3.2. Overview of EMAD                                           Cw
+                                                                  can be viewed as a measure of the domain gap. Since coefficient 2 and
+   The framework of EMAD is depicted in Fig. 1. EMAD contains three     the bias m are constants, it is appropriate to take ‖C(f)‖F as an alter-
+parts, a generator, a classifier, and a GRL. There is usually an explicit     native to 2‖C(f)‖F −m without negative effects.
+discriminator in general adversarial networks, while in EMAD the        Wasserstein distance [31] is a well-performing distance metric that
+classifier is reused as the discriminator. In the training process, the    can give stable gradients to the training of adversarial networks. After it
+generator is guided to obfuscate the features from D s and D t to generate    was determined to reuse the classifier as a discriminator, we can intro-
+domain invariant features, trying to deceive the discriminator reused by    duce the new critic function into the Wasserstein distance as shown in
+the classifier. Meantime, the discriminator is tasked with accurately     Eq. (5).
+                                                                                                         [                                                                                                                        ]                                                                                                                                  [                                                                                                                                                ]distinguishing the origin domain of features. Under such an adversarial                                                                                                                                                                                                                                ,       (5)                                                     Wd =   sup     Exs∼D s                                                                                                −Ext∼D t                                                                                            ‖C(G(xs) ) ‖F                                                                                                                  ‖C(G(xt) ) ‖F
+training design, it will be increasingly challenging for the discriminator              ‖‖C‖F ‖L≤K
+to discriminate the domain invariant features. In other words, the dis-
+tribution of domain-invariant features output by the generator  is    where represents the Lipschitz semi-norm, and K is the Lipschitz con-
+increasingly similar. Thus, the information learned by the classifier from      stant. Eq. (5) has successfully reused the classifier as the discriminator to
+the source domain features can be used on the target domain features to     evaluate the discrepancy between D s and D t, and provides stable gra-
+eliminate the interference caused by drifts on the gas sensor response     dients for adversarial training by virtue of the excellent properties of the
+data.                                                                   Wasserstein distance. Nevertheless, employing Eq. (5) in adversarial
+                                                                             training might diminish the diversity in predictions.
+3.3. Reusing classifier as a discriminator                                                     It is shown in [32–34] that the relationship of the range between the
+                                                                     Nuclear norm and the Frobenius norm of the prediction matrix  is                                                      √
+                                                                    = min(m, nc) and ‖⋅‖∗is the   Traditional domain adversarial networks generally consist of three    √‖P‖∗≤‖P‖F1̅̅d            ≤‖P‖∗≤̅̅̅  d‖P‖F, where d
+components: a generator (or feature extractor), a discriminator, and a     Nuclear norm. This shows that ‖P‖F and ‖P‖∗could bind each other. It is
+classifier. They perform max-min adversarial training with an objective     beneficial for improving feature discriminability to use ‖P‖∗[32].
+function like Eq. (1) to reduce the domain gap and minimize a classifi-     Therefore, we substitute the Nuclear norm for the Frobenius norm in the
+cation loss as shown in Eq. (2) to train the classifier on the source     Wasserstein distance as expressed in Eq. (6).
+dataset. In fact, such a structure can still be further optimized. Inspired                          [            ]         [            ]
+                                              =  sup  Exs∼D s ‖C(G(xs))‖∗ −Ext∼D t ‖C(G(xt))‖∗  .             (6)by [29], we improved the structure of DANN and applied it to drift    Wd
+correction.                                                                                       ‖‖C‖∗‖L≤K
+   Given a prediction matrix P = C(f) ∈ℝm×nc that contains probability           It can be proved that our classifier which contains only a dense layer
+information for m samples belonging to nc different categories, and a    and a SoftMax layer satisfies the K-Lipschitz condition without putting
+
+
+
+
+
+                                                                  Fig. 1. The structure of EMAD.
+
+                                                                        3
+
+=== PDF 第 4 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+extra constraints on  it [29]. Thus,  it is feasible to approximate the                                                     L total = λL adv + μL fn + ωL cne + ψL cls,                             (12)Wasserstein distance by maximizing L adv.
+      1 ∑ns     (    (  ))  1 ∑nt     (    (  ))                             where λ,μ,ω,ψ are trade-off parameters. Then, we can achieve end-to-         D G xsi     −                     D G xti    ,                           (7)    end min-max adversarial training with the Gradient Reversal Layer.L adv = ns  i=1                               nt  i=1
+                                                             The objective function is shown as follows.
+where D = ‖C‖∗is the reused discriminator.                     {                   }
+                                                           min μL fn + ωL cne + ψL cls + max λL adv   .                         (13)                                                                                                   C,G                             C
+3.4. Method details
+                                                                The training process is similar to an ordinary neural network that
+   To achieve the best drift correction performance of EMAD, we     updates its parameters by backpropagation and gradient descent. The
+designed four loss functions: adversarial loss, conditional entropy loss,    complete training process can be found in Algorithm 1.
+L2 loss, and classification loss.                                                               Algorithm 1.  The training procedure of EMAD
+   The adversarial loss L adv is shown in Eq. (7). During training, the
+generator tries to minimize L adv, while the discriminator wants to
+maximize it. The max-min adversarial training conducted through L adv
+will finally diminish the domain gap. In order to avoid tedious alter-
+nating training, we adopt GRL [24] which is widely used in adversarial
+networks for the sake of end-to-end training. Eq. (8) illustrates the
+characteristics of GRL.
+R(x) = x,
+dR(x)                                                               (8)    = −αI,  dx
+where is the function of GRL, α is a trade-off parameter that is auto-
+matically adjusted from 0 to 1 as the training process goes on, and I is an
+identity matrix.
+   In accordance with the premise of smaller information norms, fea-
+tures characterized by smaller norms are deemed to have a diminished
+impact during testing [35]. To eliminate the impact of low norms,
+equalize the feature norms across domains over an extensive range, and
+minimize non-determinacy within decision boundaries, we design L2
+norm loss as shown in Eq. (9) and add it to the training process.
+     1 ∑ns        (⃦⃦      (       )⃦⃦       )2  1 ∑nt     (⃦⃦⃦  (      )⃦⃦⃦      )2                            −1    .             (9)                          G  xtj          G xsi   2 −1                                                         2L fn = ns  i=1                 + nt  j=1
+    It  is shown in the principle of entropy minimization [36] that
+decreasing entropy is help for reducing uncertainty in features and
+retaining useful information. The conditional entropy is an indicator
+reflecting the overlap between classes, which is related to the usefulness                                                                           4. Experiments
+of unlabeled data where labeling is indeed ambiguous. It is beneficial for
+classification to lower the confusion in the unlabeled target dataset.                                                                                 4.1. Dataset
+Therefore, we minimize the conditional entropy loss as shown in Eq.
+(10) in the model training process to make the label predictions more                                                              To examine the capability of EMAD to counteract the detrimental
+class-balanced and diverse, respectively.                                                                                   effects of drift, we conducted experiments on the public dataset of long-
+      1 ∑nt ∑nc           (  ))     (         (  )))                              term sensor drift that is widely recognized in the drift compensation ofL cne =             Cj( G xti  log Cj( G xti     ,                       (10)     gas sensors. In the interest of conciseness, we will denote it as “the drift         nt  i=1  j=1                                                                           dataset” in the following text. The drift dataset, produced by Vergara
+                                                                     (  ))                                   et al. [10], collected 13,910 samples of six gases through 16 gas sensorswhere nc is the number of labels, Cj( G xti  means the predicted prob-                                                                     over three years, and were classified into 10 batches by the sequence of
+ability of class j for sample xti.                                               collection time. Each sample in this dataset has a category label and 128
+   In order to train our classifier using a labeled source dataset, a                                                                    dimensions of feature. The sample amounts and the principal compo-
+classification loss is also required. We prefer to take the cross-entropy                                                                       nents data distribution in each batch of the drift dataset can be seen in
+loss as our classification loss. It can effectively evaluate the discrep-                                                                     Table 1 and Fig. 2, respectively.
+ancy between predicted label and actual value, facilitating parameters
+update of networks by gradient descent method, so it is widely used in                                                                                 4.2. Experiment settings
+classification tasks. The classification loss is shown in Eq. (11).
+       1 ∑ns ∑nc        [   (    (  ))]                                  To test EMAD performance in overcoming sensor drift, a series ofL cls =  −                    yi,j log C G xsi     ,                            (11)     experiments were carried out with the drift dataset. These experiments          ns  i=1  j=1                                                                         are to train a model with the best classification performance possible by
+                                                                       using the source dataset and target dataset. Labels in the source domainwhere yi,j is the jth label for sample xsi.                                                                         are always accessible in the training process and test procedure, while    Finally, we combine the above loss functions, and the total loss                                                                                labels in the target domain are only available during model testing, thatfunction is shown in Eq. (12).                                                                                                       is, the labels in the target dataset are only used to calculate the classi-
+                                                                                fication accuracy of the model. To fully test the capability of EMAD to
+
+                                                                        4
+
+=== PDF 第 5 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+Table 1
+The number of samples of the drift dataset.
+  Batch            Month             Acetone           Acetaldehyde            Ethanol            Ethylene         Ammonia           Toluene            Total
+  batch 1               1, 2               90              98                   83              30               70                74              445
+  batch 2             3,4,8–10          164             334                  100             109              532                 5             1244
+  batch 3           11–13            365             490                  216             240              275                 0             1586
+  batch 4             14, 15             64              43                   12              30               12                 0              161
+  batch 5           16                28              40                   20              46               63                 0              197
+  batch 6           17–20            514             574                  110              29              606               467             2300
+  batch 7           21               649             662                  360             744              630               568             3613
+  batch 8             22, 23             30              30                   40              33              143                18              294
+  batch 9             24, 30             61              55                  100              75               78               101              470
+  batch 10          36               600             600                  600             600              600               600             3600
+
+
+
+
+
+                                                 Fig. 2. Distribution of principal components of the drift dataset.
+
+correct long-term, medium-term, and short-term drifts of gas sensors, we     4.4.  Results and discussion
+made the following two experiment settings.
+   Experiment setting 1 is to treat batch 1 as Xs and batch 2–10 as Xt      4.4.1. Experiment results
+respectively, and a total of 9 experiments were carried out. Experiment        Experiment setting 1: 9 experiments were carried out in this experi-
+setting 1 can examine the drift correction performance in data collected    ment setting. Batch 1 of the drift dataset was used as the source domain
+over a time span of up to 34 months.                                      dataset and batch 2–10 as the target domain dataset respectively. We
+   Experiment setting 2 is to take batch  j as Xs and batch j+1 as Xt    need to focus on classification accuracy on the target dataset. The
+respectively, j=1, 2, …, 9, and also 9 experiments were conducted.     experiment results are provided in Table 2.
+Experiment setting 2 aims to examine the ability of EMAD to correct     We selected 8 methods to conduct the same experiments for com-
+drift in gas sensors, which are present in the data collected within a     parison with EMAD, including some that achieved the most advanced
+period of around 6 months.                                                    results in sensor drift correction. They are classified into 3 categories.
+                                                             The first is popular deep learning methods without drift correction
+                                                                                       ability, such as multilayer perceptron (MLP), convolutional neural
+4.3. Implementation details                                          network (CNN), and ResNet [37]. The second  is linear projection
+                                                                 method, such as DRCA [19], D-DRCA [21], DMDMR [22], and MCSP
+   This section will briefly describe the details of EMAD in our experi-     [38]. The last is the adversarial method, feature entropy domain adap-
+ments. EMAD comprises three networks: a generator, a classifier that can     tion (FEDA) [35].
+be reused as a discriminator, and a GRL. Since the classifier is repur-       As can be seen from Table 2, MLP, CNN, and ResNet performed well
+posed as the discriminator, the classifier and the discriminator share the     in some tasks in batch 2–5, but they generally showed that the accuracy
+same structure and parameters. The generator is composed of two dense     decreases with the increase of batch number. This illustrates that the
+layers with sizes of n_input * n_hidden and n_hidden * n_input, respectively,      effect of drift existing in gas sensor data on the performance of classifiers
+and ReLU activation functions are used between the layers. n_input      is obvious. On the other hand, Table 2 shows that EMAD achieved
+represents the feature dimension of input data, and its value was set to     optimal performance in all batches. The average accuracy of EMAD
+128 in our experiments. n_hidden denotes the number of nodes in the     reached 86.33 %, 3.66 percentage points higher than the second-best
+hidden layer, which was initialized to 200. Our classifier comprises a     approach, indicating that EMAD is able to effectively overcome nega-
+fully connected layer with a size of n_input * n_class and a SoftMax     tive effects caused by the drift in the gas sensor data. We also found that
+function, where n_class indicates the amounts of classes of the dataset,    most models, including EMAD, showed a significant decline in accuracy
+and its value was set to 6 according to the dataset.                          in batch 7 and batch 10. One of the reasons is the influence of drift.
+
+                                                                        5
+
+=== PDF 第 6 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+Table 2
+Classification accuracy (%) of EMAD and comparison methods on the drift dataset in experiment setting 1. “B” is short for “batch”. The optimal result is bold font.
+  Approach        B2           B3           B4           B5           B6           B7           B8           B9           B10           Average
+ MLP              66.32          65.26          35.40          30.46          61.74          65.73          22.11          42.98          49.72          48.86
+ CNN              81.19          77.36          59.63          74.62          59.00          62.66          45.92          59.15          36.08          61.73
+  ResNet            42.52          77.05          42.24          72.59          67.43          49.63          72.11          30.21          31.61          53.93
+ DRCA             72.83          67.15          78.88          75.13          67.17          38.67          52.38          79.57          33.89          62.85
+  D-DRCA           85.45          76.73          60.87          75.13          77.57          51.90          76.87          66.81          44.56          68.43
+ DMDMR          75.56          66.33          65.84          74.11          55.04          39.52          35.37          65.96          32.81          56.73
+ MCSP             82.23          80.39          64.59          91.37          76.87          61.83          77.55          61.06          51.03          71.88
+  FEDA             88.34          94.26          81.37          91.37          95.13          72.79          82.99          75.32          62.47          82.67
+ EMAD            89.63         95.52         86.34         92.89         96.48         78.63         87.76         83.40         66.33         86.33
+
+Another important reason is that the number of samples in batch 7 and     erences that refer to the result calculated by Eq. (14) as MMD2.
+batch 10 is much more than that in batch 1, resulting in insufficient     Considering that only one method of MMD calculation is used in this
+information contained in source domain data to effectively cover all     paper, it is called MMD in this paper for simplicity.
+target domain data.                                     We calculated the MMD values of the source dataset and target
+   Experiment setting 2: The result of experiment setting 2 is shown in     dataset before and after correction in nine experiments in experimental
+Table 2. The same 8 comparison methods as experiment setting 1 were     setting 1. Fig. 3 provides the MMD results comparison. It is illustrated in
+used in the experiments. As shown in Table 3, EMAD achieves the     Fig. 3 that the MMD value after correction decreases significantly
+highest accuracy, which indicates that EMAD also has a good perfor-    compared with before correction, indicating that data distributions of
+mance in correcting data containing a medium and short-term drift of     data with and without drift become more similar after correction of
+gas sensors. In Table 3, it can be noticed that almost all the models show    EMAD. It is worth noting that MMD is widely used in the field of transfer
+a very noticeable performance degradation in the experiments of batch     learning to measure how similar two data distributions are, but it alone
+9–10. This phenomenon is mainly caused by two factors. First, the data     does not directly reflect the extent to which E-nose data are affected by
+acquisition interval of batch 10 is longer than that of others, so the drift      drift. This explains why some E-nose correction methods using only
+in the data is more obvious. Another possible reason is that the data in   MMD as the objective function do not perform well enough. Therefore, it
+batch 9 is much different from the data in batch 10, and there is less     appears in Fig. 3 that some batches have smaller MMD before correction
+beneficial information that can be transferred to batch 10.                than others after correction. On the other hand, the decrease in MMD of
+                                                                        the same set of data does mean that data distributions become more
+4.4.2. Analysis and discussion                                                  similar, so it is necessary to pay more attention to the change in MMD
+   In order to show the performance of EMAD on drift correction more     value. Fig. 4 illustrates the change of MMD during training between
+comprehensively, we analyze the experiment results from three aspects:
+distribution similarity, correction effect, and classification performance.
+In terms  of  distribution  similarity, we used the Maximum Mean
+Discrepancy (MMD) value to estimate the distribution difference be-
+tween two batches of data before and after correction. MMD, widely
+utilized in transfer learning fields such as gas sensor drift correction
+[39–41],  is a common indicator for the sake of quantificationally
+measuring the difference between two distributions. The smaller the
+value of MMD, the closer the two distributions are. It is convenient to
+use, with less occupation of storage and low time consumption of
+computation. We use the formula shown in Eq. (14) to calculate the
+MMD value [42].
+                1 ∑ns  (    )     1 ∑nt  (    )MMD(Xs, Xt) =              κ  xsi, xsj +              κ  xti, xtj                  ns(ns −1)   i∕=j              nt(nt −1)   i∕=j
+       ∑ns,nt (    )                               (14)               2                           −          κ  xsi, xtj   ,                    nsnt  i,j=1
+
+where ns and nt are the amounts of samples in source dataset Xs and
+                                                                (     )            (
+target dataset Xt respectively, and κ xi, xj = exp       −⃦⃦   xi −       xj⃦⃦ 2/2σ2) is
+the Gaussian kernel function, where σ is set to 1. There are some ref-                     Fig. 3. MMD value before and after correction.
+
+Table 3
+Classification accuracy (%) of EMAD and comparison methods in each experiment in experiments setting 2. The optimal result is bold font.
+  Approach         1–2           2–3           3–4           4–5           5–6           6–7           7–8           8–9           9–10          Average
+ MLP              66.32          74.72          32.92          33.50          48.83          22.83          48.98          56.60          33.81          46.50
+ CNN              81.19          70.68          58.39          54.31          26.35          49.18          51.70          53.19          34.64          53.29
+  ResNet            42.52          56.87          41.61          55.84          32.87          24.74          48.64          59.57          19.31          42.44
+ DRCA             72.83          92.31          38.51          74.62           9.17          69.78          36.05          58.72          21.61          52.62
+  D-DRCA           85.45          94.01          51.55          90.36          57.26          78.11          60.20          86.60          39.89          71.49
+ DMDMR          75.56          86.25          20.50          70.56           7.61          69.97          14.29          75.11          21.83          49.08
+ MCSP             82.23          97.60          63.35          70.56          13.96          61.75          30.27          92.34          20.42          59.16
+  FEDA             88.34          83.73          67.70          83.25          38.52          67.42          68.03          81.70          28.72          67.49
+ EMAD            89.63         98.61         90.06         98.98         95.39         88.96         96.60         94.89         50.81         89.32
+
+                                                                        6
+
+=== PDF 第 7 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+
+
+
+
+                                                 Fig. 4. The change of MMD value in each batch during training.
+
+source and target data after correction in experiment setting 1. As can be      is more obviously affected by the drift. As can be seen from Fig. 7, except
+seen from Fig. 4, MMD is steadily decreasing as the training progresses.     for acetaldehyde, the ROC curves of most categories are very close to the
+Thus, it is logical to say that EMAD is able to close the distribution gap     ideal classification point in the upper left corner, and the AUC values are
+between original data and drift data.                                               all above 0.9, indicating excellent classification performance. On the
+   In terms of the correction effect, we plotted the principal components     other hand, EMAD did not perform well enough in acetaldehyde mainly
+(PC) distribution of the dataset after the correction, as shown in Fig. 5     because the sample size of acetaldehyde in the source dataset is rela-
+and Fig. 6. Fig. 5 provided the comparison of the PC distribution of batch     tively small (it can be seen in Table 1), with the consequence that it lacks
+2, batch 5, and batch 8 before and after correction in experiment      sufficient information to be effectively applied into the target domain.
+setting1, respectively. Fig. 6 showed that of batch 8, batch 9, and batch     We also compared the ROC curves of EMAD and a party of com-
+10 in experiment setting 2, respectively. It can be seen in Fig. 5 and Fig. 6     parison methods in batch 10, as shown in Fig. 8. It is illustrated in Fig. 8
+that after correction, the distance between different categories of gas     that EMAD achieved the highest AUC compared with other methods and
+data becomes larger, and the overlap between classes is reduced. Fig. 5     the ROC curve of EMAD is the closest to the ideal classification point,
+(a), Fig. 5(c), and Fig. 6(a) also showed that the correction of EMAD    which indicates the most excellent ability of EMAD in classifying drift
+effectively reduced the outliers of the samples. After the correction of     data. For a more comprehensive comparison, we drew a comparison plot
+EMAD, the outliers and class overlap are reduced, and the data in the     of ROC curves in batch 7 in experiment setting 1, as shown in Fig. 9. The
+target domain becomes easier to classify. It is necessary to mention that     data volume of batch 7 and batch 10 is larger than that of source domain
+the coordinate scales in Fig. 5 and Fig. 6 before and after correction are     data (batch 1), and includes the drift in a longer time range, which can
+different because the data before correction are drawn after normali-    more effectively test the drift correction performance of the model. For
+zation, while the data after correction are not.                               brevity, both Fig. 8 and Fig. 9 showed only the average of the ROC
+   In terms of  classification performance, we introduced Receiver     curves for 6 classes of samples. As can be seen from Fig. 9, EMAD ob-
+Operating Characteristic (ROC) curves and Area Under the Curve (AUC).     tained the highest AUC and its ROC curve had the smallest distance from
+ROC curve is a graphical tool utilized to show the performance of a     the ideal classification point, which indicates the excellent classification
+classifier at different thresholds by taking the True Positive Rate (TPR)    performance of EMAD.
+and False Positive Rate (FPR) as vertical and horizontal coordinates      From the analysis of the above three aspects, it can be seen that
+respectively. The closer the ROC curve is to the ideal classification point   EMAD can effectively narrow the distribution gap between original data
+(0, 1), the higher the classifier performance. AUC refers to the area    and drift data, reduce the overlap of different categories, and eliminate
+under the ROC curve, which represents the area of the trapezoid     the impact of drift.
+enclosed by the ROC curve and the horizontal axis.
+   The value of AUC lies between 0 and 1, and greater proximity of the     5. Conclusion
+AUC value to 1  signifies the superior  classifier performance. The
+formulae of TPR and FPR are shown in Eq. (15) and Eq. (16).                Sensor drift will cause serious performance degradation in the E-
+                                                                          nose. This paper proposed an adversarial network named EMAD to        TPTPR =                                                               (15)     reduce the impact of drift. EMAD reused the classifier as the discrimi-     TP + FN,                                                                        nator for adversarial training with the generator, which simplified the
+        FP                                                                 structure of adversarial networks and provided more prediction di-FPR =                                                         (16)      FP + TN,                                                               versity for the classifier. EMAD used the labeled data in the source
+                                                             domain alone to train the classifier without access to labels in the target
+where TP, FN, FP, and TN represent the number of true positive pre-    domain. Distribution differences between data with and without drift
+dictions, false negative predictions, false positive predictions, and true     could be significantly reduced through nonlinear projection of the
+negative predictions, respectively.                                         generator, and the sample overlap is effectively avoided to retain the
+  ROC curves are commonly used in binary classifiers. In order to     characteristics of data for classification by feature norm loss and con-
+apply them to multiclass classifiers, we adopted a One-vs-Rest strategy     ditional entropy. Experiments on the drift dataset show that EMAD
+that compares each class against all the others to draw ROC curves for     effectively eliminated the effects of drift and showed the best perfor-
+each class and their average. The ROC curves of batch 10 in experiment    mance among several most advanced drift correction methods. Although
+setting 1 are shown in Fig. 7. Batch 10 was collected in month 36, which   EMAD preserves the features used to classification as much as possible
+
+                                                                        7
+
+=== PDF 第 8 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+
+
+
+
+       Fig. 5. Distribution of principal components of target data before and after correction in experiment setting 1. (a) batch 2; (b) batch 5; (c) batch 8.
+
+
+
+
+                                                                        8
+
+=== PDF 第 9 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+
+
+
+
+      Fig. 6. Distribution of principal components of target data before and after correction in experiment setting 2. (a) batch 8; (b) batch 9; (c) batch 10.
+
+
+
+
+
+                                                                        9
+
+=== PDF 第 10 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+
+
+
+
+      Fig. 7. ROC curves of EMAD in batch 10 in experiment setting 1.            Fig. 9. ROC curves of EMAD and comparison methods in batch 7 in experiment
+                                                                                         setting 1.
+
+                                                                   Pengfei  Jia:  Writing  –  review &  editing,  Supervision,  Project
+                                                                           administration.
+
+                                                                   Declaration of Competing Interest
+
+                                                                The authors declare the following financial interests/personal re-
+                                                                             lationships which may be considered as potential competing interests:
+                                                                        Pengfei Jia reports financial support was provided by National Natural
+                                                                        Science Foundation of China. Pengfei Jia reports financial support was
+                                                                    provided by Open Research Fund Program of Data Recovery Key Lab-
+                                                                         oratory of Sichuan Province. Changyou Ma reports financial support was
+                                                                    provided by Neijiang basic research and applied basic research project.
+                                                          Min Xu reports financial support was provided by Sichuan Science and
+                                                                  Technology Program. If there are other authors, they declare that they
+                                                                have no known competing financial interests or personal relationships
+                                                                             that could have appeared to influence the work reported in this paper.
+
+                                                             Data availability
+Fig. 8. ROC curves of EMAD and comparison methods in batch 10 in experi-
+ment setting 1.                                                         Data will be made available on request.
+
+while reducing the distribution difference, there are still a few of over-    References
+lapping categories after correction. In the future, this problem can be
+further studied to improve the drift correction performance.                    [1]  S. Ni, P. Jia, Y. Xu, L. Zeng, X. Li, M. Xu, Prediction of CO concentration in different                                                                                                 conditions based on Gaussian-TCN, Sens. Actuators B: Chem. 376 (2023) 133010,
+                                                                                               https://doi.org/10.1016/j.snb.2022.133010.
+Funding                                                                                 [2] X. Li, Q. Jiang, S. Ni, Y. Xu, M. Xu, P. Jia, An electronic nose for CO concentration
+                                                                                                   prediction based on GL-TCN, Sens. Actuators B: Chem. 387 (2023) 133821,
+                                                                                               https://doi.org/10.1016/j.snb.2023.133821.
+   This work is supposed by National Natural Science Foundation of       [3]  J. Song, Q. Chen, J. Bi, X. Meng, X. Wu, Y. Qiao, et al., GC/MS coupled with MOS E-
+China (Grant No. 61906160), Open Research Fund Program of Data           nose and flash GC E-nose for volatile characterization of Chinese jujubes as affected
+Recovery Key Laboratory of Sichuan Province (Grant No. DRN2002),          by different drying methods, Food Chem. 331 (2020) 127201, https://doi.org/
+Neijiang basic research and applied basic research project (Grant No.       [4] 10.1016/j.foodchem.2020.127201.Z.Y. Ye, J. Wang, H. Hua, X.D. Zhou, Q.L. Li, Precise detection and quantitative
+NJJH202317), and Sichuan Science and Technology Program (Grant            prediction of blood glucose level with an electronic nose system, IEEE Sens. J. 22
+No. 2022NSFSC1632).                                                                 (2022) 12452–12459, https://doi.org/10.1109/jsen.2022.3178996.
+                                                                                           [5] M. Maciel, S. Sankari, M. Woollam, M. Agarwal, Optimization of metal oxide
+                                                                                            nanosensors and development of a feature extraction algorithm to analyze VOC
+CRediT authorship contribution statement                                               profiles in exhaled breath, IEEE Sens. J. 23 (2023) 16571–16578, https://doi.org/
+                                                                                          10.1109/jsen.2023.3288968.
+   Qingming Jiang: Writing – review & editing, Writing – original       [6] X. Deng, Q.H. Meng, T. Jing, H.R. Hou, A portable E-nose endowed with subjective                                                                                                evaluation function of air quality in vehicles, IEEE Trans. Instrum. Meas. 71 (2022)
+draft, Software, Resources, Methodology. Yanmei Zhang: Visualization,          2507911, https://doi.org/10.1109/tim.2022.3166173.
+Validation. Yiyi Zhang: Supervision, Formal analysis. Jiefeng Liu: Su-       [7] M. Moufid, M. Hofmann, N. El Bari, C. Tiebe, M. Bartholmai, B. Bouchikhi,
+pervision,  Resources,  Project  administration. Min Xu:  Resources,          Wastewater monitoring by means of E-nose, VE-tongue, TD-GC-MS, and SPME-GC-                                                                                MS, Talanta 221 (2021) 121450, https://doi.org/10.1016/j.talanta.2020.121450.
+Formal analysis, Validation. Changyou Ma: Validation, Resources.       [8] Y.F. Chen, A.P. Bassey, G.H. Zhou, S. Teng, H. Dou, Y.P. Guo, et al., Evaluation of
+                                                                                                       flavor profile in blown pack spoilage meatballs via electronic nose and gas
+
+                                                                        10
+
+=== PDF 第 11 页 ===
+Q. Jiang et al.                                                                                                                     Sensors and Actuators: A. Physical 377 (2024) 115720
+
+     chromatography-ion mobility spectrometry (GC-IMS) integration, J. Food Meas.        [31] M. Arjovsky, S. Chintala, L. Bottou Wasserstein Generative Adversarial Networks.
+      Charact. 17 (2023) 487–498, https://doi.org/10.1007/s11694-022-01631-8.                 Proceedings of the 34th International Conference on Machine Learning, (2017):
+ [9] Z. Liang, Q. Xue, F. Tian, C. Xu, C. Wang, L. Yang, et al., A sparse reconstruction            214-223. https://proceedings.mlr.press/v70/arjovsky17a.html.
+     domain transfer method for interference suppression in artificial olfactory system,      [32]  S. Cui, S. Wang, J. Zhuo, L. Li, Q. Huang, Q. Tian, Towards Discriminability and
+     IEEE Sens. J. 22 (2022) 6717–6730, https://doi.org/10.1109/jsen.2022.3154647.             Diversity: Batch Nuclear-Norm Maximization Under Label Insufficient Situations,
+[10] A. Vergara, S. Vembu, T. Ayhan, M.A. Ryan, M.L. Homer, R. Huerta, Chemical gas          2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)
+      sensor drift compensation using classifier ensembles, Sens. Actuators B: Chem. 166-           (2020) 3940–3949, https://doi.org/10.1109/CVPR42600.2020.00400.
+     167 (2012) 320–329, https://doi.org/10.1016/j.snb.2012.01.074.                     [33] B. Recht, M. Fazel, P.A. Parrilo, Guaranteed Minimum-Rank Solutions of Linear
+[11] T. Artursson, T. Ekl¨ov, I. Lundstr¨om, P. Mårtensson, M. Sj¨ostr¨om, M. Holmberg,             Matrix Equations via Nuclear Norm Minimization, SIAM Rev. 52 (2010) 471–501,
+      Drift correction for gas sensors using multivariate methods, J. Chemom. 14 (2000)            https://doi.org/10.1137/070697835.
+     711–723, https://doi.org/10.1002/1099-128x(200009/12)14:5/6<711::Aid-           [34] N. Srebro, J. Rennie, T. Jaakkola Maximum-margin matrix factorization. Advances
+     cem607>3.0.Co;2-4.                                                                            in neural information processing systems, 17(2004). https://papers.neurips.cc/
+[12] S.D. Vito, G. Fattoruso, M. Pardo, F. Tortorella, G.D. Francia, Semi-supervised              paper_files/paper/2004/hash/e0688d13958a19e087e123148555e4b4-Abstract.
+      learning techniques in artificial olfaction: a novel approach to classification                  html.
+     problems and drift counteraction, IEEE Sens. J. 12 (2012) 3215–3224. 〈https://doi.      [35] X. Chen, L. Yi, R. Liu, FEDA: A Nonlinear Subspace Projection Approach for
+     org/10.1109/jsen.2012.2192425〉.                                                             Electronic Nose Data Classification, IEEE Trans. Instrum. Meas. 72 (2023) 1–11,
+[13] D.M.D. Alwis, R.L. Dutton, J. Scharer, M. Moo-Young, Statistical methods in media            https://doi.org/10.1109/TIM.2022.3224521.
+      optimization for batch and fed-batch animal cell culture, Bioprocess Biosyst. Eng.      [36] Y. Grandvalet, Y.Bengio Semi-supervised, learning by entropy minimization, Adv.
+     30 (2007) 107–113, https://doi.org/10.1007/s00449-006-0107-7.                          Neural Inf. Process. Syst. 17 (2004), in: 〈https://proceedings.neurips.cc/paper
+[14]  J. Vitria, M. Bressan, P. Radeva, Bayesian classification of cork stoppers using class-            _files/paper/2004/hash/96f2b50b5d3613adf9c27049b2a888c7-Abstract.html〉.
+      conditional independent component analysis, IEEE Trans. Syst. Man Cybern. Part       [37] K. He, X. Zhang, S. Ren, J. Sun, Deep Residual Learning for Image Recognition,
+      C. (Appl. Rev.) 37 (2006) 32–38. 〈https://doi.org/10.1109/tsmcc.2006.876043〉.           2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR) (2016)
+[15] Q. Liu, X. Li, M. Ye, S.S. Ge, X. Du, Drift compensation for electronic nose by semi-           770–778, https://doi.org/10.1109/CVPR.2016.90.
+      supervised domain adaption, IEEE Sens. J. 14 (2013) 657–665. 〈https://doi.org/       [38] R. Liu, X. Chen, F. Tian, J. Qian, F. Wang, L. Yi, MCSP-SSS: a domain adaptive
+     10.1109/jsen.2013.2285919〉.                                                      framework for high-accuracy sensor data classification, IEEE Sens. J. 21 (2021)
+[16] J.V.M. Lim, N.B. Linsangan, F.R.G. Cruz, W. Chung, Temperature compensated             25995–26005, https://doi.org/10.1109/jsen.2021.3119320.
+      electronic nose for fruit ripeness determination using component correction            [39] Y.L. Zhang, S.H. Xiang, Z.H. Wang, X.Y. Peng, Y.T. Tian, S.K. Duan, et al.,
+      principal component analysis, Int. J. Comput. Commun. Eng. 5 (2016) 331–340,          TDACNN: Target-domain-free domain adaptation convolutional neural network for
+      https://doi.org/10.17706/ijcce.2016.5.5.331-340.                                                    drift compensation in gas sensors, Sens. Actuators B: Chem. 361 (2022) 131739,
+[17]  L. Zhang, D. Zhang, Domain adaptation extreme learning machines for drift                 https://doi.org/10.1016/j.snb.2022.131739.
+     compensation in E-nose systems, IEEE Trans. Instrum. Meas. 64 (2015) 1790–1801,      [40]  J. Yan, F. Chen, T. Liu, Y. Zhang, X. Peng, D. Yi, et al., Subspace alignment based on
+     https://doi.org/10.1109/tim.2014.2367775.                                          an extreme learning machine for electronic nose drift compensation, Knowl. -Based
+[18] Z. Liang, F. Tian, C. Zhang, H. Sun, A. Song, T. Liu, Improving the robustness of               Syst. 235 (2022) 107664, https://doi.org/10.1016/j.knosys.2021.107664.
+      prediction model by transfer learning for interference suppression of electronic         [41]  Z.J. Wang, J. Yan, F.Y. Chen, X.Y. Peng, Y.L. Zhang, Z.H. Wang, et al., Sensor drift
+      nose, IEEE Sens. J. 18 (2017) 1111–1121, https://doi.org/10.1109/                       compensation of e-nose systems with discriminative domain reconstruction based
+     jsen.2017.2778012.                                                            on an extreme learning machine, IEEE Sens. J. 21 (2021) 17144–17153, https://
+[19]  L. Zhang, Y. Liu, Z. He, J. Liu, P. Deng, X. Zhou, Anti-drift in E-nose: a subspace             doi.org/10.1109/jsen.2021.3081923.
+      projection approach with drift reduction, Sens. Actuators B: Chem. 253 (2017)         [42] K.M. Borgwardt, A. Gretton, M.J. Rasch, H.P. Kriegel, B. Sch¨olkopf, A.J. Smola,
+     407–417, https://doi.org/10.1016/j.snb.2017.06.156.                                         Integrating structured biological data by Kernel Maximum Mean Discrepancy,
+[20] Z. Yi, W. Shang, T. Xu, S. Guo, X. Wu, Local discriminant subspace learning for gas            Bioinformatics 22 (2006) E49–E57, https://doi.org/10.1093/bioinformatics/
+      sensor drift problem, IEEE Trans. Syst. Man Cybern.: Syst. 52 (2022) 247–259,               btl242.
+     https://doi.org/10.1109/tsmc.2020.2997922.
+[21] Z. Yi, C. Li, Anti-drift in electronic nose via dimensionality reduction: a                                                                        Qingming Jiang is now studying the application of intelligent algorithm in electronic nose      discriminative subspace projection approach, IEEE Access 7 (2019)                                                                                                   at School of electrical engineering, Guangxi University.     170087–170095, https://doi.org/10.1109/ACCESS.2019.2955712.
+[22] T. Liu, Y. Chen, D. Li, T. Yang, J. Cao, M. Wu, Drift compensation for an electronic
+     nose by adaptive subspace learning, IEEE Sens. J. 20 (2020) 337–347, https://doi.     Yanmei Zhang is studying the application of intelligent algorithm in electronic nose at
+     org/10.1109/jsen.2019.2941993.                                               Guangxi University of electrical engineering.
+[23] Y. Ganin, V. Lempitsky Unsupervised Domain Adaptation by Backpropagation.
+     Proceedings of the 32nd International Conference on Machine Learning, (2015):                                                                                         Yiyi Zhang received the Ph.D. degrees in electrical engineering in Chongqing University,     1180-1189, https://proceedings.mlr.press/v37/ganin15.pdf.                                                                                   Chongqing, China. In 2014, He joined Guangxi University where he is a professor of[24] Y. Ganin, E. Ustinova, H. Ajakan, P. Germain, H. Larochelle, F. Laviolette, et al.,                                                                                          College of Electrical Engineering.     Domain-adversarial training of neural networks, J. Mach. Learn. Res. 17 (2016),
+     2096-2030. https://www.jmlr.org/papers/v17/15-239.html.
+[25] Z.W. He, L. Zhang, Multi-adversarial Faster-RCNN for Unrestricted Object             Jiefeng Liu was born in Hebei, China in 1985. He received the M.S. degrees and Ph.D.
+      Detection, IEEE/CVF Int. Conf. Comput. Vis. (ICCV) (2019) 6667–6676, https://        degrees in electrical engineering from Chongqing University, Chongqing, China in 2011
+     doi.org/10.1109/iccv.2019.00677.                                            and 2015, respectively. In 2018, He joined Guangxi University where he is an associate
+[26] Q.H. Lang, L. Zhang, W.X. Shi, W.J. Chen, S.L. Pu, Exploring implicit domain-          professor of School of Electrical Engineering. Dr. Jiefeng Liu is the author and co-author of
+      invariant features for domain adaptive object detection, IEEE Trans. Circuits Syst.      over 90 papers published in journals and conferences. His research interests include the
+     Video Technol. 33 (2023) 1816–1826, https://doi.org/10.1109/                         insulation condition assessment and fault diagnosis for transformers.
+     tcsvt.2022.3216611.
+[27]  J. Shen, Y.R. Qu, W.N. Zhang, Y. Yu. Wasserstein Distance Guided Representation                                                                    Min Xu received her PhD degree in College of Biosystems Engineering and Food Science in     Learning for Domain Adaptation. 32nd AAAI Conference on Artificial Intelligence /                                                                                   2020, from Zhejiang University, China. Currently, she is a lecturer at Xihua University. Her     30th Innovative Applications of Artificial Intelligence Conference / 8th AAAI                                                                                           research interests focus on the application of electronic nose in food analysis and pattern     Symposium on Educational Advances in Artificial Intelligence, (2018): 4058-4065.                                                                                            recognition methods for data processing.      https://doi.org/10.1609/aaai.v32i1.11784.
+[28] C. Cheng, B.T. Zhou, G.J. Ma, D.R. Wu, Y. Yuan, Wasserstein distance based deep
+      adversarial transfer learning for intelligent fault diagnosis with unlabeled or         Changyou Ma He is studying the data recovery and application of artificial intelligence in
+      insufficient labeled data, Neurocomputing 409 (2020) 35–45, https://doi.org/         Data Recovery Key Laboratory of Sichuan Province, Neijiang Normal University, Neijiang,
+     10.1016/j.neucom.2020.05.040.                                                     China.
+[29]  L. Chen, H.A. Chen, Z.X. Wei, X. Jin, X. Tan, Y. Jin, et al., Reusing the Task-specific
+      Classifier as a Discriminator: Discriminator-free Adversarial Domain Adaptation,       Pengfei Jia, associate professor, and has received the PhD degree in Circuit and System
+     IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) (2022)      from Chongqing University, Chongqing, China. He currently work in School of Electrical
+     7171–7180, https://doi.org/10.1109/cvpr52688.2022.00704.                          Engineering, Guangxi University, and he has a strong research interest in the application of
+[30] Y. Jin, X. Wang, M. Long, J. Wang, Minimum Class Confusion for Versatile Domain        intelligent algorithm in electronic nose.      Adaptation, Comput. Vis. – ECCV 2020 (2020) 464–480. 〈https://www.ecva.net
+     /papers/eccv_2020/papers_ECCV/html/3769_ECCV_2020_paper.php〉.
+
+
+
+
+
+                                                                        11

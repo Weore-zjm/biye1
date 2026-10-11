@@ -1,0 +1,611 @@
+
+
+=== PDF 第 1 页 ===
+      Learning Transferable Features with Deep Adaptation Networks
+
+
+
+Mingsheng Long†♯                                              MINGSHENG@TSINGHUA.EDU.CN
+Yue Cao†                                                 YUE-CAO14@MAILS.TSINGHUA.EDU.CN
+Jianmin Wang†                                                  JIMWANG@TSINGHUA.EDU.CN
+Michael I. Jordan♯                                                   JORDAN@BERKELEY.EDU
+†School of Software, TNList Lab for Info. Sci. & Tech., Institute for Data Science, Tsinghua University, China
+♯Department of Electrical Engineering and Computer Science, University of California, Berkeley, CA, USA
+
+
+                 Abstract                           data from relevant source domains to the target domains.
+                                               Domain adaptation addresses the problem that we have data    Recent studies reveal that a deep neural network
+                                                    from two related domains but under different distributions.    can learn transferable features which generalize
+                                                 The domain discrepancy poses a major obstacle in adapting     well to novel tasks for domain adaptation. How-
+                                                               predictive models across domains. For example, an object     ever, as deep features eventually transition from
+                                                             recognition model trained on manually annotated images     general to speciﬁc along the network, the feature
+                                            may not generalize well on testing images under substantial     transferability drops signiﬁcantly in higher layers
+                                                                variations in the pose, occlusion, or illumination. Domain     with increasing domain discrepancy. Hence, it
+                                                            adaptation establishes knowledge transfer from the labeled      is critical to formally reduce the dataset bias and
+                                                          source domain to the unlabeled target domain by exploring    enhance the transferability in task-speciﬁc layers.
+                                                           domain-invariant structures that bridge different domains     In this paper, we propose a new Deep Adaptation
+                                                            of substantial distribution discrepancy (Pan & Yang, 2010).    Network (DAN) architecture, which generalizes
+    deep convolutional neural networks to the do-       One of the main approaches to establishing knowledge
+    main adaptation scenario. In DAN, hidden repre-          transfer is to learn domain-invariant models from data,
+     sentations of all task-speciﬁc layers are embed-        which can bridge the source and target domains in an
+    ded in a reproducing kernel Hilbert space where        isomorphic latent feature space.  A rich line of prior
+     the mean embeddings of different domain distri-       work has focused on learning shallow features by jointly
+     butions can be explicitly matched. The domain        minimizing a  distance  metric  of domain  discrepancy
+     discrepancy is further reduced using an optimal        (Pan et al., 2011; Long et al., 2013; Baktashmotlagh et al.,
+     multi-kernel selection method for mean embed-        2013; Gong et al., 2013; Zhang et al., 2013; Ghifary et al.,
+    ding matching. DAN can learn transferable fea-        2014; Wang & Schneider, 2014). However, recent studies
+     tures with statistical guarantees, and can scale        have shown that deep neural networks can learn more trans-
+     linearly by unbiased estimate of kernel embed-         ferable features for domain adaptation (Glorot et al., 2011;
+     ding. Comprehensive experiment shows that the       Donahue et al., 2014; Yosinski et al., 2014), which produce
+    proposed architecture yields state-of-the-art re-        breakthrough results on some domain adaptation datasets.
+     sults on standard domain adaptation benchmarks.       Deep neural networks are able to disentangle exploratory
+                                                                 factors of variations underlying the data samples, and group
+                                                                features hierarchically in accordance with their relatedness
+1. Introduction                                             to invariant factors, making representations robust to noise.
+
+The generalization error of supervised learning machines    While deep neural networks are more powerful for learning
+with limited training samples will be unsatisfactorily large,    general and transferable features, the latest ﬁndings also re-
+while manual labeling of sufﬁcient training data for diverse    veal that the deep features must eventually transition from
+application domains may be prohibitive. Therefore, there is    general to speciﬁc along the network, and feature transfer-
+incentive to establishing effective algorithms to reduce the     ability drops signiﬁcantly in higher layers with increasing
+labeling cost, typically by leveraging off-the-shelf labeled    domain discrepancy. In other words, the features computed
+                    nd                                         in higher layers of the network must depend greatly on
+Proceedings of the 32    International Conference on Machine
+                                                              the speciﬁc dataset and task (Yosinski et al., 2014), whichLearning, Lille, France, 2015. JMLR: W&CP volume 37. Copy-
+right 2015 by the author(s).                                      are task-speciﬁc features and are not safely transferable to
+
+=== PDF 第 2 页 ===
+                           Learning Transferable Features with Deep Adaptation Networks
+
+novel tasks. Another curious phenomenon is that disentan-    computer vision (Gong et al., 2012; Baktashmotlagh et al.,
+gling the variational factors in higher layers of the network    2013; Long et al., 2013), etc.  It is widely recognized that
+may enlarge the domain discrepancy, as different domains    the domain discrepancy in the probability distributions of
+with the new deep representations become more “compact”     different domains should be formally measured and explic-
+and are more mutually distinguishable (Glorot et al., 2011).     itly reduced. The major bottleneck is how to match differ-
+Although deep features are salient for discrimination, en-    ent domain distributions effectively. Most existing methods
+larged dataset bias may deteriorate domain adaptation per-    learn a new shallow representation model in which the do-
+formance, resulting in statistically unbounded risk for the    main discrepancy can be reduced. However, without learn-
+target tasks (Mansour et al., 2009; Ben-David et al., 2010).    ing deep features which can suppress domain-speciﬁc fac-
+                                                                        tors, the transferability of shallow features could be limited
+Inspired by the literature’s latest understanding about the
+                                                  by the task-speciﬁc variability.
+transferability of deep neural networks, we propose in this
+paper a new Deep Adaptation Network (DAN) architecture,   Deep neural networks learn nonlinear representations that
+which generalizes deep convolutional neural network to the    disentangle and hide different explanatory factors of varia-
+domain adaptation scenario. The main idea of this work     tion behind data samples (Bengio et al., 2013). The learned
+is to enhance the feature transferability in the task-speciﬁc    deep representations manifest invariant factors underlying
+layers of the deep neural network by explicitly reducing     different populations and are transferable from the original
+the domain discrepancy. To establish this goal, the hidden    tasks to similar novel tasks (Yosinski et al., 2014). Hence,
+representations of all the task-speciﬁc layers are embedded    deep neural networks have been explored for domain adap-
+to a reproducing kernel Hilbert space where the mean em-     tation (Glorot et al., 2011; Chen et al., 2012), multimodal
+beddings of different domain distributions can be explicitly    and multi-source learning problems (Ngiam et al., 2011;
+matched. As mean embedding matching is sensitive to the   Ge et al., 2013), where signiﬁcant performance gains have
+kernel choices, an optimal multi-kernel selection procedure    been obtained. However, all these methods depend on the
+is devised to further reduce the domain discrepancy. In ad-    assumption that deep neural networks can learn invariant
+dition, we implement a linear-time unbiased estimate of the    representations that are transferable across different tasks.
+kernel mean embedding to enable scalable training, which    In reality, the domain discrepancy can be alleviated, but
+is very desirable for deep learning. Finally, as deep models    not removed, by deep neural networks (Glorot et al., 2011).
+pre-trained with large-scale repositories such as ImageNet    Dataset shift has posed a bottleneck to the transferability of
+(Russakovsky et al., 2014) are representative for general-    deep networks, resulting in statistically unbounded risk for
+purpose tasks (Yosinski et al., 2014; Hoffman et al., 2014),     target tasks (Mansour et al., 2009; Ben-David et al., 2010).
+the proposed DAN model is trained by ﬁne-tuning from
+                                                 Our work is primarily motivated by Yosinski et al. (2014),
+the AlexNet model (Krizhevsky et al., 2012) pre-trained on
+                                                    which comprehensively explores feature transferability of
+ImageNet, which is implemented in Caffe (Jia et al., 2014).
+                                                     deep convolutional neural networks. The method focuses
+Comprehensive empirical evidence demonstrates that the
+                                                  on a different scenario where the learning tasks are differ-
+proposed architecture outperforms state-of-the-art results
+                                                              ent across domains, hence it requires sufﬁcient target la-
+evaluated on the standard domain adaptation benchmarks.
+                                                          beled examples such that the source network can be ﬁne-
+The contributions of this paper are summarized as fol-    tuned to the target task.  In many real problems, labeled
+lows. (1) We propose a novel deep neural network archi-    data is usually limited especially for a novel target task,
+tecture for domain adaptation, in which all the layers cor-    hence the method cannot be directly applicable to domain
+responding to task-speciﬁc features are adapted in a lay-    adaptation. There are several very recent efforts in learning
+erwise manner, hence beneﬁting from “deep adaptation.”    domain-invariant features in the context of shallow neural
+(2) We explore multiple kernels for adapting deep represen-    networks (Ajakan et al., 2014; Ghifary et al., 2014). Due
+tations, which substantially enhances adaptation effective-     to the limited capacity of shallow architectures, the per-
+ness compared to single kernel methods. Our model can    formance of these proposals does not surpass deep CNN
+yield unbiased deep features with statistical guarantees.       (Krizhevsky et al., 2012). Tzeng et al. (2014) proposed a
+                                    DDC model that adds an adaptation layer and a dataset shift
+2. Related Work                                            loss to the deep CNN for learning a domain-invariant rep-
+                                                                 resentation. While performance was improved, DDC only
+A related literature is transfer learning (Pan & Yang, 2010),    adapts a single layer of the network, which may be restric-
+which builds models that bridge different domains or     tive in that there are multiple layers where the hidden fea-
+tasks,  explicitly taking domain discrepancy  into con-     tures are not transferable (Yosinski et al., 2014). DDC is
+sideration.   Transfer learning aims to mitigate the ef-    also limited by suboptimal kernel matching of probability
+fort of manual labeling for machine learning (Pan et al.,     distributions (Gretton et al., 2012b) and its quadratic com-
+2011; Zhang et al., 2013; Wang & Schneider, 2014) and    putational cost that restricts transferability and scalability.
+
+=== PDF 第 3 页 ===
+                           Learning Transferable Features with Deep Adaptation Networks
+
+3. Deep Adaptation Networks                                                                                                                                               learn         learn          learn         learn
+
+
+
+
+                                                                                                                                                                                                              ﬁne-                                                                                                                                                                                                                                                                                              sourceIn unsupervised domain adaptation, we are given a source                      frozen         frozen         frozen        ﬁne-tune                                                                                                                                                                                                              tune           MK-      MK-      MK-domain Ds = {(xsi , ysi )}nsi=1 with ns labeled examples, and                                                   MMD    MMD    MMD        outputtarget
+                                                                                                                                                                                                                                                                                                      outputa target domain Dt = {xtj}ntj=1 with nt unlabeled exam-
+ples. The source domain and target domain are charac-
+terized by probability distributions p and q, respectively.                       input         conv1        conv2        conv3        conv4        conv5           fc6            fc7            fc8
+We aim to construct a deep neural network which is able
+to learn transferable features that bridge the cross-domain    Figure 1. The DAN architecture for learning transferable features.
+discrepancy, and build a classiﬁer y = θ(x) which can    Since deep features eventually transition from general to speciﬁc
+minimize target risk ǫt (θ) = Pr(x,y)∼q [θ (x)̸ = y] using     along the network, (1) the features extracted by convolutional lay-
+source supervision. In semi-supervised adaptation where     ers conv1–conv3 are general, hence these layers are frozen, (2)
+                                                                     the features extracted by layers conv4–conv5 are slightly lessthe target has a small number of labeled examples, we de-
+                                                                          transferable, hence these layers are learned via ﬁne-tuning, andnote by Da = {(xai , yai )} the na annotated examples of                                                                         (3) fully connected layers fc6–fc8 are tailored to ﬁt speciﬁc
+source and target domains.
+                                                                           tasks, hence they are not transferable and should be adapted with
+                                          MK-MMD.
+3.1. Model
+
+MK-MMD  Domain adaptation is challenging in that the
+target domain has no (or only limited) labeled information.
+                                                        adopted for the mean embeddings of p and q is critical to
+To approach this problem, many existing methods aim to
+                                                          ensure the test power and low test error. The multi-kernel
+bound the target error by the source error plus a discrepancy
+                                                 k can leverage different kernels to enhance MK-MMD test,
+metric between the source and the target (Ben-David et al.,
+                                                            leading to a principled method for optimal kernel selection.
+2010). Two classes of statistics have been explored for
+the two-sample testing, where acceptance or rejection deci-  A  viable  strategy  for  controlling  the  domain  dis-
+sions are made for a null hypothesis p = q, given samples    crepancy  is  to ﬁnd an  abstract  feature  representation
+generated respectively from p and q: energy distances and    through which the source and target domains are simi-
+maximum mean discrepancies (MMD) (Sejdinovic et al.,     lar (Ben-David et al., 2010). Although this idea has been
+2013). In this paper, we focus on the multiple kernel variant    explored in several papers (Pan et al., 2011; Zhang et al.,
+of MMD (MK-MMD) proposed by Gretton et al. (2012b),    2013; Wang & Schneider, 2014), to date there has been no
+which is formalized to jointly maximize the two-sample    attempt to enhance the transferability of feature representa-
+test power and minimize the Type II error, i.e., the failure     tion via MK-MMD in deep networks.
+of rejecting a false null hypothesis.
+                                               Deep Adaptation Networks (DAN)  In this paper, we ex-
+Denote by Hk  the reproducing kernel  Hilbert space    plore the idea of MK-MMD-based adaptation for learning
+(RKHS) endowed with a characteristic kernel k. The mean     transferable features in deep networks. We start with deep
+embedding of distribution p in Hk  is a unique element    convolutional neural networks (CNN) (Krizhevsky et al.,
+µk(p) such that Ex∼pf (x) = ⟨f (x) , µk (p)⟩Hk for all    2012), a strong model when it is adapted to novel tasks
+f ∈Hk. The MK-MMD dk (p, q) between probability dis-    (Donahue et al., 2014; Hoffman et al., 2014).  The main
+tributions p and q is deﬁned as the RKHS distance between    challenge is that the target domain has no or just lim-
+the mean embeddings of p and q. A squared MK-MMD is     ited labeled information, hence adapting CNN to the target
+deﬁned as                                          domain via ﬁne-tuning is impossible or is prone to over-
+                                                2               ﬁtting.  With the idea of domain adaptation, we are tar-
+      d2k (p, q) ≜ Ep [φ (xs)] −Eq φ xt   Hk .    (1)    geting a deep adaptation network (DAN) that can exploit
+                                                         both source-labeled data and target-unlabeled data.  Fig-
+The most important property is that p = q iff d2k (p, q) = 0    ure 1 gives an illustration of the proposed DAN model.
+(Gretton et al., 2012a). The characteristic kernel associated
+with the feature map φ, k (xs, xt) = ⟨φ (xs) , φ (xt)⟩, is   We extend the AlexNet architecture (Krizhevsky et al.,
+deﬁned as the convex combination of m PSD kernels {ku},    2012),  which  consists  of  5  convolutional  layers
+                                                     (conv1–conv5)  and  3  fully  connected  layers  (fc6–
+         m      m                                fc8).   Each fc  layer ℓlearns a nonlinear mapping
+ K ≜  k =    βuku :    βu = 1, βu ⩾0, ∀u    ,   (2)              ℓ                                                    hℓi = f  Wℓhℓ−1i  + bℓ  , where hℓi is the ℓth layer hidden    (    u=1      u=1          )    X  X                                 representation of point xi, Wℓand bℓare the weights
+where the constraints on coefﬁcients {βu} are imposed to    and bias of the ℓth layer, and f ℓis the activation, taking
+guarantee that the derived multi-kernel k is characteristic.    as rectiﬁer units f ℓ(x) = max(0, x) for hidden layers or
+                                                                                  j=1 exj for the output layer.
+As studied theoretically in Gretton et al. (2012b), the kernel    softmax units f ℓ(x) = ex/ P|x|
+
+=== PDF 第 4 页 ===
+                           Learning Transferable Features with Deep Adaptation Networks
+
+Letting Θ =  Wℓ, bℓ  l    denote the set of all CNN    unbiased thanks to MK-MMD. Two important advantages                       ℓ=1
+parameters, the empirical risk of CNN is                        that distinguish DAN from relevant literature are: (1) multi-
+                                                             layer adaptation. As revealed by (Yosinski et al., 2014),
+                       na
+                 1                                         feature transferability gets worse on conv4–conv5 and sig-
+           min      J (θ (xai ) , yai ),             (3)           Θ  na                                      niﬁcantly drops on fc6–fc8, hence it is critical to adapt                       i=1       X                                  multiple layers instead of only one layer. In other words,
+where J is the cross-entropy loss function, and θ (xai ) is    adapting a single layer cannot undo the dataset bias be-
+the conditional probability that the CNN assigns xai to la-    tween the source and the target, since there are other lay-
+bel yai . We will not discuss how to compute the convolu-     ers that are not transferable. Another beneﬁt of multi-layer
+tional layers as we will not impose distribution-adaptation    adaptation is that by jointly adapting the representation lay-
+regularization in those layers, given that the convolutional     ers and the classiﬁer layer, we could essentially bridge the
+layers can learn generic features that tend to be transferable    domain discrepancy underlying both the marginal distribu-
+in layers conv1–conv3 and are slightly domain-biased in     tion and the conditional distribution, which is crucial for
+conv4–conv5 (Yosinski et al., 2014). Hence, when adapt-    domain adaptation (Zhang et al., 2013).  (2) multi-kernel
+ing the pre-trained AlexNet to the target, we opt to freeze    adaptation. As pointed out by Gretton et al. (2012b), kernel
+conv1–conv3 and ﬁne-tune conv4–conv5 to preserve the    choice is critical to the testing power of MMD since differ-
+efﬁcacy of fragile co-adaptation (Hinton et al., 2012).         ent kernels may embed probability distributions into differ-
+                                                              ent RKHSs where different orders of the sufﬁcient statistics
+In standard CNNs, deep features must eventually transition                                                       can be emphasized. This is important for moment match-
+from general to speciﬁc by the last layer of the network, and                                                                  ing, which is not well explored by prior domain adaptation
+the transferability gap grows with the domain discrepancy                                                       methods.
+and becomes particularly large when transferring the higher
+layers fc6–fc8 (Yosinski et al., 2014). In other words, the
+                                                                   3.2. Algorithm
+fc layers are tailored to their original task at the expense of
+degraded performance on the target task, hence they cannot    Learning Θ  Using the kernel trick, MK-MMD (1) can be
+be directly transferred to the target domain via ﬁne-tuning    computed as the expectation of kernel functions d2k (p, q) =
+with limited target supervision. In this paper, we ﬁne-tune    Exsx′sk(xs, x′s) + Extx′tk(xt, x′t) −2Exsxtk(xs, xt),
+CNN on the source labeled examples and require the dis-                                                    where xs, x′s iid∼p, xt, x′t iid∼q, and k ∈K. However, this
+tributions of the source and target to become similar under                                                       computation incurs a complexity of O(n2), which is rather
+the hidden representations of fully connected layers fc6–
+                                                            undesirable for deep CNNs, as the power of deep neu-
+fc8.  This can be established by adding an MK-MMD-
+                                                                        ral networks largely derives from learning with large-scale
+based multi-layer adaptation regularizer (1) to CNN risk
+                                                                   datasets.  Moreover, the summation over pairwise simi-
+(3):
+                                                                          larities between data points makes mini-batch stochastic
+           na                             l2                         gradient descent (SGD) more difﬁcult, whereas mini-batch
+       1
+   min      J (θ (xai ) , yai ) + λ    d2k Dℓs, Dℓt  ,   (4)   SGD is crucial to the training effectiveness of deep net-
+   Θ  na           i=1                     ℓ=l1                     works. While prior work based on MMD (Pan et al., 2011;   X      X                                                  Tzeng et al., 2014) rarely addresses this issue, we believe it
+where λ > 0 is a penalty parameter, l1 and l2 are layer in-     is critical in the context of deep learning. In this paper, we
+dices between which the regularizer is effective. In our im-    adopt the unbiased estimate of MK-MMD (Gretton et al.,
+plementation of DAN, we set l1 = 6 and l2 = 8, although    2012b) which can be computed with linear complexity.
+different conﬁgurations are also possible, depending on the                                       2                                              More speciﬁcally, d2k (p, q) =  ns   i=1 gk (zi), where
+size of the labeled source dataset and the number of param-
+                                           we denote quad-tuple zi ≜(xs2i−1, xs2i, xt2i−1, xt2i), andeters in the layers that are to be ﬁne-tuned. Dℓ∗=  h∗ℓi    is                              Pns/2                                                             evaluate multi-kernel function k on each quad-tuple zi bythe ℓth layer hidden representation for the source and target
+                                                        gk (zi) ≜k(xs2i−1, xs2i)+k(xt2i−1, xt2i)−k(xs2i−1, xt2i)−examples, and d2k Dℓs, Dℓt   is the MK-MMD between the                                                     k(xs2i, xt2i−1). This approach computes an expectation ofsource and target evaluated on the ℓth layer representation.
+                                                        independent variables as in (1) with cost O(n).
+Training a deep CNN requires a large amount of labeled
+                                              As we train deep CNN by mini-batch SGD, we only need to
+data, which is prohibitive for many domain adaptation
+                                                           consider the gradient of objective (4) with respect to each
+problems, hence we start with an AlexNet model pre-
+                                                            data point xi. As linear-time MK-MMD takes a summationtrained on ImageNet 2012 and ﬁne-tune it as in Tzeng et
+                                                    form that can be readily decoupled into the sum of gk(zi)’s,al. (2014). With the proposed DAN optimization frame-
+                                                                                                    ∂gk(zℓi)
+work (4), we are able to learn transferable features from a   we only need compute gradients  ∂Θℓ   for the quad-tuple
+source domain to a related target domain. The learned rep-    zℓi =  hsℓ2i−1, hsℓ2i, htℓ2i−1, htℓ2i  of ℓth layer hidden represen-
+resentation can both be salient beneﬁting from CNN, and     tation. To be consistent with the gradient of MK-MMD, we
+
+=== PDF 第 5 页 ===
+                           Learning Transferable Features with Deep Adaptation Networks
+
+                                                      ∂J(zi)
+compute the corresponding gradient of CNN risk  ∂Θℓ,    dedicated to an effective adaptation of domain discrepancy,
+where J (zi) =      i′ J (θ (xai′) , yai′), and {(xai′, yai′)} indi-    aiming to consolidate the transferability of DAN features.
+cates the labeled examples in quad-tuple zi—for instance,   We accordingly adopt an alternating optimization that up-      Pin unsupervised adaptation the target domain has no labeled    dates Θ by mini-batch SGD (5) and β by QP (8) iteratively.
+data and hence {(xai′, yai′)} = {(xs2i−1, ys2i−1), (xs2i, ys2i)}.    Both updates cost O(n) and are scalable to large datasets.
+To perform a mini-batch update, we compute the gradient
+of objective (4) with respect to the ℓth layer parameter Θℓ     3.3. Analysis
+as
+                ∂J (zi)          zℓi             We provide an analysis of the expected target-domain risk        ∇Θℓ=     + λ∂gk        .           (5)    of our approach, making use of the theory of domain trans-                 ∂Θℓ      ∂Θℓ
+                                                                    fer (Ben-David et al., 2007; 2010; Mansour et al., 2009)
+Such a mini-batch SGD can be easily implemented within
+                                                    and the theory of kernel embedding of probability distribu-
+the Caffe framework for CNNs (Jia et al., 2014).  Given
+                                                                 tions (Sriperumbudur et al., 2009; Gretton et al., 2012a;b).
+kernel k as the linear combination of m Gaussian kernels
+                                               ∂gk(zℓi)
+{ku (xi, xj) = e−∥xi−xj∥2/γu}, the gradient   ∂Θℓ   can   Theorem 1 Let θ ∈H be a hypothesis, ǫs(θ) and ǫt(θ) be
+be readily computed using the chain rule. For instance,        the expected risks of source and target respectively, then
+   ∂k(hsℓ2i−1, htℓ2i)    m 2βu                                           ǫt(θ) ⩽ǫs(θ) + 2dk(p, q) + C,           (9)
+          = −       ku  hsℓ2i−1, htℓ2i
+     ∂Wℓ             γu                          where C is a constant of the VC-dimension of hypothesis                    u=1       X                                                         (6)    space and the risk of an ideal hypothesis for both domains.          ×  hsℓ2i−1 −htℓ2i
+                                        T          Proof sketch: A result from Ben-David et al. (2007) shows
+                                                                           ,                                                  2i                          2i−1                                                                   that                                                                                    q)                                                +                                                                                                         q) is the                                                                   ǫt(θ) ⩽ǫs(θ)                                          + dH(p,                                                                                 C0, where                                                                                         dH(p,                                         i                             i −I hht(ℓ−1)          ×  I h hs(ℓ−1)                                                                 between                                                                              which                                                                                                                          is deﬁned                                                                                                            as                                                       H-divergence                                                                     p and                                                                                                     q,
+where the last row computes the gradient of the ℓth layer
+rectiﬁer units, with I being deﬁned as an indicator such that                                                    dH(p, q) ≜2 sup  Pr [η(xs) = 1] −Pr  η(xt) = 1   .
+I hℓ−1ji  = hℓ−1ji   if Wℓj·hℓ−1i  +bℓj ⩾0, else I hℓ−1ji  = 0.             η∈H xs∼p              xt∼q
+                                                                                                                (10)
+Learning β The proposed multi-layer adaptation regular-                                                 The H-divergence relies on the capacity of the hypothesis
+izer performs layerwise matching by MK-MMD, hence we                                                         space H to distinguish distributions p from q, and η ∈H
+seek to learn optimal kernel parameter β for MK-MMD by                                                       can be viewed as a two-sample classiﬁer. By choosing η as
+jointly maximizing the test power and minimizing the Type                                                         a (kernel) Parzen window classiﬁer (Sriperumbudur et al.,
+II error (Gretton et al., 2012b), leading to the optimization                                                           2009), dH(p, q) can be bounded by the empirical estimate
+            max d2k Dℓs, Dℓt σ−2k   ,               (7)     dH(p, q) ⩽ˆdH(Ds, Dt) + C1              k∈K
+                                                                                                               nt L[η(xt                                                                                                                                             i )=1] +                                      = 2 1−inf                                                                                               ns                                                                                                                       nt
+                                                                                                       j=1                                                                                                                                                    j )=−1] #!                                                                   η∈H "i=1ns L[η(xswhere σ2k = Ezg2k (z) −[Ezgk (z)]2 is estimation vari-                                         P      P           +C1
+ance.    Letting d =  (d1, d2, . . . , dm)T,  each du  is        = 2 (1 + dk(p, q)) + C1,
+MMD with kernel ku.  Covariance Q =  cov (gk) ∈                                                        (11)
+Rm×m can be computed in O(m2n) cost,  i.e., Quu′ =    where L(·) is the linear loss function of the Parzen window
+ 4
+ns     i=1 g∆ku (¯zi) g∆ku′ (¯zi), where ¯zi ≜(z2i−1, z2i) and     classiﬁer η, L[η = 1] ≜−η, L[η = −1] ≜η. By explicitly
+     (¯zi) ≜gku (z2i−1) −gku (z2i). Hence (7) reduces to a    minimizing MK-MMD in multiple layers, the features andg∆kuPns/4
+quadratic program (QP),                                       classiﬁer learned by the proposed DAN model can decrease
+                                                              the upper bound on target risk. The source classiﬁer and the
+              min  βT (Q + εI) β,             (8)    two-sample classiﬁer together provide a way to assess the
+             dTβ=1,β⩾0
+                                                            adaptation performance, and can facilitate model selection.
+where ε = 10−3 is a small regularizer to make the prob-    Note that we maximize MK-MMD w.r.t. β (7) to minimize
+lem well-deﬁned. By solving (8), we obtain a multi-kernel    Type II test error, and to help the Parzen window classiﬁer
+k =   u=1 βuku that jointly maximizes the test power and    achieve minimal risk of two-sample discrimination in (11).
+minimizes the Type II error.  Pm
+                                                        4. ExperimentsWe note that the DAN objective (4) is essentially a minimax
+problem; i.e., we compute min                    max                                d2k Dℓs, Dℓt σ−2k   . The   We compare the DAN model to state-of-the-art transfer                  Θ                      K
+CNN parameter Θ is learned by minimizing MK-MMD as    learning and deep learning methods on both unsupervised
+a domain discrepancy, while the MK-MMD parameter β is    and semi-supervised adaptation problems, focusing on the
+learned by minimizing the Type II error. Both criteria are    efﬁcacy of multi-layer adaptation with multi-kernel MMD.
+
+=== PDF 第 6 页 ===
+                           Learning Transferable Features with Deep Adaptation Networks
+
+4.1. Setup                                                      for semi-supervised adaptation. We compare the averages
+                                                    and standard errors of classiﬁcation accuracy for each task.
+Ofﬁce-31 (Saenko et al., 2010)  This dataset is a standard
+                                                       For baseline methods, we follow the standard procedures
+benchmark for domain adaptation. It consists of 4,652 im-
+                                                                 for model selection as explained in their respective papers.
+ages within 31 categories collected from three distinct do-
+                                                       For MMD-based methods (i.e., TCA, DDC, and DAN),
+mains: Amazon (A), which contains images downloaded                                           we use a Gaussian kernel k (xi, xj) =  e−∥xi−xj∥2/γfrom amazon.com, Webcam (W) and DSLR (D), which
+                                                         with the bandwidth γ set to the median pairwise distances
+are images taken by web camera and digital SLR camera in
+                                                  on the training data—the median heuristic (Gretton et al.,
+an ofﬁce with different environment variation, respectively.
+                                                         2012b). We use multi-kernel MMD for DAN, and con-
+We evaluate our method across the 3 transfer tasks, A →
+                                                                 sider a family of m Gaussian kernels {ku}mu=1 by varyingW, D →W and W →D, which are commonly adopted in                                                      bandwidth γu between 2−8γ and 28γ with a multiplica-
+deep learning methods (Donahue et al., 2014; Tzeng et al.,                                                                     tive step-size of 21/2 (Gretton et al., 2012b). As minimiz-
+2014). For completeness, we further include the evaluation
+                                                           ing MMD is equivalent to maximizing the error of clas-
+on the other 3 transfer tasks, A →D, D →A and W →A.
+                                                               sifying the source from the target (two-sample classiﬁer)
+Ofﬁce-10 + Caltech-10 (Gong et al., 2012). This dataset
+                                                       (Sriperumbudur et al., 2009), we can automatically select
+consists of the 10 common categories shared by the Ofﬁce-
+                                                              the MMD penalty parameter λ on a validation set (com-
+31 and Caltech-256 (C) (Grifﬁn et al., 2007) datasets and
+                                                              prised of source-labeled instances and target-unlabeled in-
+is widely adopted in transfer learning methods (Long et al.,
+                                                               stances) by jointly assessing the test errors of the source
+2013; Baktashmotlagh et al., 2013). We can build another
+                                                                classiﬁer and the two-sample classiﬁer. We use the ﬁne-
+6 transfer tasks: A →C, W →C, D →C, C →A, C →W,
+                                                           tuning architecture (Yosinski et al., 2014), however, due to
+and C →D. With more transfer tasks, we are targeting an
+                                                              limited training examples in our datasets, we ﬁx convo-
+unbiased look at the dataset bias (Torralba & Efros, 2011).
+                                                                  lutional layers conv1–conv3 that were copied from pre-
+We compare to a variety of methods: TCA (Pan et al.,     trained model, ﬁne-tune conv4–conv5 and fully connected
+2011), GFK (Gong et al., 2012), CNN (Krizhevsky et al.,     layers fc6–fc7, and train classiﬁer layer fc8, both via back
+2012),  LapCNN  (Weston et al.,  2008),  and DDC    propagation. As the classiﬁer is trained from scratch, we
+(Tzeng et al., 2014).  TCA  is a conventional transfer     set its learning rate to be 10 times that of the lower lay-
+learning method based on MMD-regularized PCA. GFK     ers. We use stochastic gradient descent (SGD) with 0.9
+is a widely-adopted method for our datasets which in-   momentum and the learning rate annealing strategy imple-
+terpolates across intermediate subspaces to bridge the    mented in Caffe, and cross-validate base learning rate be-
+source and target. CNN was the leading method in the    tween 10−5 and 10−2 with a multiplicative step-size 101/2.
+ImageNet 2012 competition, and it turns out to be a strong
+model for learning transferable features (Yosinski et al.,     4.2. Results and Discussion
+2014).  LapCNN is a semi-supervised variant of CNN
+                                                 The unsupervised adaptation results on the ﬁrst six Ofﬁce-based on Laplacian graph regularization. Finally, DDC is a
+                                                  31 transfer tasks are shown in Table 1, and the resultsdomain adaptation variant of CNN that adds an adaptation
+                                                  on the other six Ofﬁce-10 + Caltech-10 transfer tasks arelayer between the fc7 and fc8 layers that is regularized
+                                                 shown in Table 2. To directly compare with DDC, we re-by single-kernel MMD. We implement the CNN-based
+                                                              port semi-supervised adaptation results of the same tasksmethods;  i.e., CNN, LapCNN, DDC, and DAN with
+                                                       used by DDC in Table 3. We can observe that DAN sig-the Caffe  (Jia et al., 2014) implementation of AlexNet
+                                                            niﬁcantly outperforms the comparison methods on most(Krizhevsky et al., 2012) trained on the ImageNet dataset.
+                                                                  transfer tasks, and achieves comparable performance on theIn order to study the efﬁcacy of multi-layer adaptation and
+                                                         easy transfer tasks, D →W and W →D, where source andmulti-kernel MMD, we evaluate several variants of DAN:
+                                                                   target are similar (Saenko et al., 2010). This is reasonable(1) DAN using only one hidden layer, either fc7 or fc8
+                                                             as the adaptability may vary across different transfer tasks.
+for adaptation, termed DAN7 and DAN8 respectively; (2)
+                                                 The performance boost demonstrates that our architectureDAN using single-kernel MMD for adaptation, termed
+                                                            of multi-layer adaptation via multi-kernel MMD is able to
+DANSK.
+                                                                  transfer pre-trained deep models across different domains.
+We mainly follow standard evaluation protocol for unsu-
+                                               From the experimental results, we can make the follow-pervised adaptation and use all source examples with labels
+                                                           ing observations. (1) Deep learning based methods signif-and all target examples without labels (Gong et al., 2013).
+                                                                 icantly outperform conventional shallow transfer learningTo make our results directly comparable to most published
+                                                    methods by a large margin.  (2) Among the deep learn-results, we report a classical protocol (Saenko et al., 2010)
+                                                           ing methods, the semi-supervised LapCNN provides noin that we randomly down-sample the source examples,
+                                                    improvement over CNN, suggesting that the challenge ofand further require 3 labeled target examples per category
+                                                  domain discrepancy cannot be readily bridged by semi-
+
+=== PDF 第 7 页 ===
+                           Learning Transferable Features with Deep Adaptation Networks
+
+
+            Table 1. Accuracy on Ofﬁce-31 dataset with standard unsupervised adaptation protocol (Gong et al., 2013).
+       Method   A →W   D →W   W →D    A →D    D →A   W →A    Average
+      TCA     21.5 ± 0.0   50.1 ± 0.0   58.4 ± 0.0   11.4 ± 0.0    8.0 ± 0.0    14.6 ± 0.0     27.3
+      GFK     19.7 ± 0.0   49.7 ± 0.0   63.1 ± 0.0   10.6 ± 0.0    7.9 ± 0.0    15.8 ± 0.0     27.8
+      CNN     61.6 ± 0.5   95.4 ± 0.3   99.0 ± 0.2   63.8 ± 0.5   51.1 ± 0.6   49.8 ± 0.4     70.1
+     LapCNN   60.4 ± 0.3   94.7 ± 0.5   99.1 ± 0.2   63.1 ± 0.6   51.6 ± 0.4   48.2 ± 0.5     69.5
+      DDC     61.8 ± 0.4   95.0 ± 0.5   98.5 ± 0.4   64.4 ± 0.3   52.1 ± 0.8   52.2 ± 0.4     70.6
+      DAN7     63.2 ± 0.2   94.8 ± 0.4   98.9 ± 0.3   65.2 ± 0.4   52.3 ± 0.4   52.1 ± 0.4     71.1
+      DAN8     63.8 ± 0.4   94.6 ± 0.5   98.8 ± 0.6   65.8 ± 0.4   52.8 ± 0.4   51.9 ± 0.5     71.3
+      DANSK    63.3 ± 0.3   95.6 ± 0.2   99.0 ± 0.4   65.9 ± 0.7   53.2 ± 0.5   52.1 ± 0.4     71.5
+      DAN     68.5 ± 0.4   96.0 ± 0.3   99.0 ± 0.2   67.0 ± 0.4   54.0 ± 0.4   53.1 ± 0.3     72.9
+
+
+
+      Table 2. Accuracy on Ofﬁce-10 + Caltech-10 dataset with standard unsupervised adaptation protocol (Gong et al., 2013).
+       Method   A →C   W →C    D →C    C →A    C →W    C →D    Average
+      TCA     42.7 ± 0.0   34.1 ± 0.0   35.4 ± 0.0   54.7 ± 0.0   50.5 ± 0.0   50.3 ± 0.0     44.6
+      GFK     41.4 ± 0.0   26.4 ± 0.0   36.4 ± 0.0   56.2 ± 0.0   43.7 ± 0.0   42.0 ± 0.0     41.0
+      CNN     83.8 ± 0.3   76.1 ± 0.5   80.8 ± 0.4   91.1 ± 0.2   83.1 ± 0.3   89.0 ± 0.3     84.0
+     LapCNN   83.6 ± 0.6   77.8 ± 0.5   80.6 ± 0.4   92.1 ± 0.3   81.6 ± 0.4   87.8 ± 0.4     83.9
+      DDC     84.3 ± 0.5   76.9 ± 0.4   80.5 ± 0.2   91.3 ± 0.3   85.5 ± 0.3   89.1 ± 0.3     84.6
+      DAN7     84.7 ± 0.3   78.2 ± 0.5   81.8 ± 0.3   91.6 ± 0.4   87.4 ± 0.3   88.9 ± 0.5     85.4
+      DAN8     84.4 ± 0.3   80.8 ± 0.4   81.7 ± 0.2   91.7 ± 0.3   90.5 ± 0.4   89.1 ± 0.4     86.4
+      DANSK    84.1 ± 0.4   79.9 ± 0.4   81.1 ± 0.5   91.4 ± 0.3   86.9 ± 0.5   89.5 ± 0.3     85.5
+      DAN     86.0 ± 0.5   81.5 ± 0.3   82.0 ± 0.4   92.0 ± 0.3   92.0 ± 0.4   90.5 ± 0.2     87.3
+
+
+                                                                 error (Gretton et al., 2012b). (2) DANSK also attains higher
+Table 3. Accuracy on Ofﬁce-31 dataset with classic unsupervised
+                                                         accuracy than DDC, which conﬁrms the capability of deep
+and semi-supervised adaptation protocols (Saenko et al., 2010).
+                                                                architecture for distribution adaptation. The rationale is
+ Method  A →W   D →W  W →D   Average
+                                                                similar to that of deep networks: each layer of deep net-
+ DDC   59.4 ± 0.8  92.5 ± 0.3  91.7 ± 0.8    81.2
+                                                 work is intended to extract features at a different abstraction
+ DAN   66.0 ± 0.4  93.5 ± 0.2  95.3 ± 0.3    84.9
+                                                                      level, and hence we need to match the distributions at each
+ DDC   84.1 ± 0.6  95.4 ± 0.4  96.3 ± 0.3    91.9
+                                                             task-speciﬁc layer to consolidate the adaptation quality at
+ DAN   85.7 ± 0.3  97.2 ± 0.2  96.4 ± 0.2    93.1
+                                                                            all levels. The multi-layer architecture is one of the most
+                                                                         critical contributors to the efﬁcacy of deep learning, and we
+                                                              believe it is also important for MMD-based adaptation. The
+supervised learning.  (3) DDC, a cross-domain variant of
+                                                         evidence of comparable performance between the multi-
+CNN with single-layer adaptation via single-kernel MMD,
+                                                               layer variant DANSK and multi-kernel variants DAN7 and
+generally outperforms CNN, conﬁrming its effectiveness in
+                                        DAN8 shows their equal importance for domain adaptation.
+learning transferable features using domain-adaptive deep
+                                              As expected, DAN obtains the best performance by jointly
+models. Note that while DDC based on Caffe AlexNet was
+                                                           exploring multi-layer adaptation with multi-kernel MMD.
+shown to signiﬁcantly outperform DeCAF (Donahue et al.,
+                                                      Another beneﬁt of DAN is that it uses a linear-time unbi-
+2014) in which ﬁne-tuning was not carried out, it does not
+                                                         ased estimate of the kernel embedding, which makes it an
+yield a large gain over Caffe AlexNet using ﬁne-tuning.
+                                                           order more efﬁcient than existing methods TCA and DDC.
+This shows the limitation of single-layer adaptation via
+                                                Though Tzeng et al. (2014) speed up DDC by computing
+single-kernel MMD, which cannot explore the strengths of
+                                                              the MMD within each mini-batch of the SGD, this leads to
+deep networks and multiple kernels for domain adaptation.
+                                                         a biased estimate of MMD and lower adaptation accuracy.
+To dive deeper into DAN, we present the results of three
+variants of DAN: (1) DAN7 and DAN8 achieve better ac-     4.3. Empirical Analysis
+curacy than DDC, which highlights that multi-kernel MMD
+                                                     Feature Visualization  To demonstrate the transferabil-can bridge the domain discrepancy more effectively than
+                                                                        ity of the DAN learned features, we follow Donahue etsingle-kernel MMD. The reason is that multiple kernels
+                                                                              al. (2014) and Tzeng et al. (2014) and plot in Figures 2(a)–with different bandwidths can match both the low-order
+                                                            2(b) and 2(c)–2(d) the t-SNE embeddings of the imagesmoments and high-order moments to minimize the Type II
+
+=== PDF 第 8 页 ===
+                           Learning Transferable Features with Deep Adaptation Networks
+
+
+    100                                        100                                        100                                        100
+
+
+     50                                         50                                         50                                         50
+
+
+      0                                          0                                          0                                          0
+
+
+    −50                                       −50                                       −50                                       −50
+
+
+   −100                                      −100                                      −100                                      −100
+     −100     −50       0       50      100     −100     −50       0       50      100     −100     −50       0       50      100     −100     −50       0       50      100
+    (a) DDC Features on Source     (b) DDC Features on Target     (c) DAN Features on Source     (d) DAN Features on Target
+
+
+Figure 2. Feature visualization: t-SNE of DDC features on source (a) and target (b); t-SNE of DAN features on source (c) and target (d).
+
+
+
+     2.2                                                100                                stract deep features can be salient both for discriminating            Raw    CNN     DAN
+     2.1
+                                                 90                              different categories and different domains, which is consis-
+      2                                              (%)                                                                   tent with Glorot et al. (2011). However, domain adaptation
+     1.9
+     1.8                                                                                                                           Accuracy    A−Distance 1.7                                          8070                    may(Ben-Davidbe deterioratedet al., 2010).by theIt enlargedis desirabledomainthat ˆdAdiscrepancyon DAN
+     1.6                                                                                                           Average                               feature is smaller than ˆdA on CNN feature, which guaran-
+                                                 60
+     1.5                                                            tees more transferable features.
+                                                   A → W    C → W
+     1.4                                          50
+          A−>W                       C−>W                  0.1    0.4    0.7                                                                   1    1.4    1.7    2     Parameter Sensitivity   Finally, we investigate the ef-                                                                    λ                      Task
+                                                                   fects of the parameter λ.  Figure 3(b) gives an illustra-         (a) A-Distance                (b) Accuracy vs. λ
+                                                                 tion of the variance of transfer classiﬁcation performance
+                                                             as λ ∈{0.1, 0.4, 0.7, 1, 1.4, 1.7, 2} on tasks A →W andFigure 3. Empirical analysis: (a) A-Distance of CNN & DAN fea-
+tures; (b) sensitivity of λ (dashed lines show best baseline results).   C →W. We can observe that the DAN accuracy ﬁrst in-
+                                                             creases and then decreases as λ varies and demonstrates a
+                                                            bell-shaped curve. This conﬁrms the motivation of jointly
+                                                             learning deep features and adapting distribution discrep-in task C →W with DDC features and DAN features, re-
+                                                             ancy, since a good trade-off between them can enhance fea-spectively. We make the following observations: (1) With
+                                                                 ture transferability.DDC features, the target points are not discriminated very
+well, while with DAN features, the points are discriminated
+much better.  (2) With DDC features, the categories be-    5. Conclusion
+tween the source and the target are not aligned very well,
+                                                            In this paper, we have proposed a novel Deep Adaptationwhile with DAN features, the categories are aligned much
+                                                   Network (DAN) architecture to enhance the transferabilitybetter between domains. Both these observations can ex-
+                                                            of features from task-speciﬁc layers of the neural network.plain the superior performance of DAN over DDC: (1) im-
+                                       We conﬁrm that while general features can generalize wellplies that the target points are more easily discriminated
+                                                                 to a novel task, speciﬁc features tailored to an original taskwith DAN features, and (2) implies that the target points
+                                                        cannot bridge the domain discrepancy effectively. We showcan be better discriminated with the source classiﬁer. DAN
+                                                                   that feature transferability can be enhanced substantially bycan learn more transferable features for effective domain
+                                                   mean-embedding matching of the multi-layer representa-adaptation.
+                                                                 tions across domains in a reproducing kernel Hilbert space.
+A-Distance A theoretical result in Ben-David et al. (2010)   An optimal multi-kernel selection strategy further improves
+suggests A-distance as a measure of domain discrepancy.    the embedding matching effectiveness, while an unbiased
+As computing the exact A-distance is intractable, an ap-    estimate of the mean embedding naturally leads to a linear-
+proximate distance is deﬁned as ˆdA = 2 (1 −2ǫ), where ǫ    time algorithm that is very desirable for deep learning from
+is the generalization error of a two-sample classiﬁer (ker-     large-scale datasets. An extensive empirical evaluation on
+nel SVM in our case) trained on the binary problem to    standard domain adaptation benchmarks demonstrates the
+distinguish input samples between the source and target    efﬁcacy of the proposed model against related approaches.
+domains. Figure 3(a) displays ˆdA on transfer tasks A →
+W and C →W using Raw features, CNN features, and    In the future, we plan to explore the effects of distribution
+                                                            adaptation over the convolutional layers (conv1–conv5) ofDAN features, respectively.  It reveals a surprising obser-
+vation that the ˆdA on both CNN and DAN features are   CNN, which may further enhance feature transferability.
+larger than the ˆdA on Raw features. This implies that ab-
+
+=== PDF 第 9 页 ===
+                           Learning Transferable Features with Deep Adaptation Networks
+
+Acknowledgments                                         Hinton, G. E., Srivastava, N., Krizhevsky, A., Sutskever, I., and
+                                                                     Salakhutdinov, R. R.  Improving neural networks by pre-
+This work was supported by the National Science Funds for       venting co-adaptation of feature detectors.  Technical report,
+Distinguished Young Scholars (No. 613250154), National       arXiv:1207.0580, 2012.
+Science and Technology Supporting Program Project (No.    Hoffman, J., Guadarrama, S., Tzeng, E., Hu, R., Donahue,  J.,
+2015BAH14F02), and Tsinghua TNList Fund for Big Data        Girshick, R., Darrell, T., and Saenko, K. LSDA: Large scale
+Science and Technology.                                             detection through adaptation. In NIPS, 2014.
+
+                                                                                   Jia, Y., Shelhamer, E., Donahue, J., Karayev, S., Long, J., Gir-
+References                                                           shick, R., Guadarrama, S., and Darrell, T. Caffe: Convolutional
+                                                                          architecture for fast feature embedding. In ACM Multimedia,
+Ajakan, H., Germain, P., Larochelle, H., Laviolette, F., and Marc-       2014.
+   hand, M. Domain-adversarial neural networks. In NIPS 2014
+  Workshop on Transfer and Multi-task learning: Theory Meets     Krizhevsky, A., Sutskever, I., and Hinton, G. E. Imagenet clas-
+   Practice, 2014.                                                      siﬁcation with deep convolutional neural networks.  In NIPS,
+                                                                 2012.
+Baktashmotlagh, M., Harandi, M. T., Lovell, B. C., and Salz-
+                                                            Long, M., Wang, J., Ding, G., Sun, J., and Yu, P. S.  Transfer  mann, M. Unsupervised domain adaptation by domain invari-
+                                                                          feature learning with joint distribution adaptation.  In ICCV,   ant projection. In ICCV, 2013.
+                                                                 2013.
+Ben-David, S., Blitzer, J., Crammer, K., and Pereira, F. Analysis
+                                                            Mansour, Y., Mohri, M., and Rostamizadeh, A. Domain adapta-
+   of representations for domain adaptation. NIPS, 2007.
+                                                                                tion: Learning bounds and algorithms. COLT, 2009.
+Ben-David, S., Blitzer, J., Crammer, K., Kulesza, A., Pereira, F.,                                                         Ngiam, J., Khosla, A., Kim, M., Nam, J., Lee, H., and Ng, A. Y.
+  and Vaughan, J. W. A theory of learning from different do-                                                              Multimodal deep learning. In ICML, 2011.
+   mains. Machine Learning, 79(1-2):151–175, 2010.
+                                                                 Pan, S. J. and Yang, Q. A survey on transfer learning. IEEE Trans-
+Bengio, Y., Courville, A., and Vincent, P. Representation learn-        actions on Knowledge and Data Engineering, 22(10):1345–
+   ing: A review and new perspectives. IEEE Transactions on       1359, 2010.
+   Pattern Analysis and Machine Intelligence, 35(8):1798–1828,
+  2013.                                                         Pan, S. J., Tsang, I. W., Kwok, J. T., and Yang, Q. Domain adap-
+                                                                             tation via transfer component analysis. IEEE Transactions on
+Chen, M., Xu, Z., Weinberger, K. Q., and Sha, F. Marginalized       Neural Networks and Learning Systems, 22(2):199–210, 2011.
+   denoising autoencoders for domain adaptation. In ICML, 2012.
+                                                               Russakovsky, O., Deng, J., Su, H., Krause, J., Satheesh, S., Ma,
+Donahue, J., Jia, Y., Vinyals, O., Hoffman, J., Zhang, N., Tzeng,         S., Huang, Z., Karpathy, A., Khosla, A., Bernstein, M., Berg,
+   E., and Darrell, T. Decaf: A deep convolutional activation fea-      A. C., and Fei-Fei, L. ImageNet Large Scale Visual Recogni-
+   ture for generic visual recognition. In ICML, 2014.                    tion Challenge. Technical report, arXiv:1409.0575, 2014.
+
+Ge, L., Gao, J., Li, X., and Zhang, A. Multi-source deep learning    Saenko, K., Kulis, B., Fritz, M., and Darrell, T. Adapting visual
+   for information trustworthiness estimation. In KDD, 2013.           category models to new domains. In ECCV, 2010.
+
+Ghifary, M., Kleijn, W. B., and Zhang, M.  Domain adap-     Sejdinovic, D., Sriperumbudur, B., Gretton, A., and Fukumizu,
+   tive neural networks for object recognition. Technical report,      K. Equivalence of distance-based and rkhs-based statistics in
+   arXiv:1409.6041, 2014.                                            hypothesis testing. The Annals of Statistics, 41(5):2263–2291,
+                                                                 2013.
+Glorot, X., Bordes, A., and Bengio, Y. Domain adaptation for
+   large-scale sentiment classiﬁcation: A deep learning approach.     Sriperumbudur, B. K., Fukumizu, K., Gretton, A., Lanckriet, G.,
+   In ICML, 2011.                                              and Sch¨olkopf, B.  Kernel choice and classiﬁability for rkhs
+                                                             embeddings of probability distributions. In NIPS, 2009.
+Gong, B., Shi, Y., Sha, F., and Grauman, K. Geodesic ﬂow kernel
+                                                                      Torralba, A. and Efros, A. A. Unbiased look at dataset bias. In   for unsupervised domain adaptation. In CVPR, 2012.
+                                                     CVPR, 2011.
+Gong, B., Grauman, K., and Sha, F.  Connecting the dots with
+                                                              Tzeng, E., Hoffman, J., Zhang, N., Saenko, K., and Darrell, T.
+   landmarks:  Discriminatively learning domain-invariant fea-
+                                                       Deep domain confusion: Maximizing for domain invariance.
+   tures for unsupervised domain adaptation. In ICML, 2013.
+                                                                    Technical report, arXiv:1412.3474, 2014.
+Gretton, A., Borgwardt, K., Rasch, M., Sch¨olkopf, B., and Smola,                                                       Wang, X. and Schneider, J. Flexible transfer learning under sup-
+  A. A kernel two-sample test.  Journal of Machine Learning                                                                         port and model shift. In NIPS, 2014.
+   Research, 13:723–773, March 2012a.
+                                                             Weston, J., Rattle, F., and Collobert, R. Deep learning via semi-
+Gretton, A., Sriperumbudur, B., Sejdinovic, D., Strathmann, H.,       supervised embedding. In ICML, 2008.
+   Balakrishnan, S., Pontil, M., and Fukumizu, K. Optimal kernel
+   choice for large-scale two-sample tests. In NIPS, 2012b.           Yosinski, J., Clune, J., Bengio, Y., and Lipson, H. How transfer-
+                                                                      able are features in deep neural networks? In NIPS, 2014.
+Grifﬁn, G., Holub, A., and Perona, P. Caltech-256 object category
+   dataset.  Technical report, California Institute of Technology,    Zhang, K., Sch¨olkopf, B., Muandet, K., and Wang, Z. Domain
+  2007.                                                              adaptation under target and conditional shift. In ICML, 2013.

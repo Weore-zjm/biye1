@@ -1,0 +1,768 @@
+
+
+=== PDF 第 1 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+  Domain Adaptation Extreme Learning Machines
+      for Drift Compensation in E-nose Systems
+
+
+                           Lei Zhang, Member, IEEE and David Zhang, Fellow, IEEE
+
+
+
+                                                                  selected input weights and biases of the hidden layer. Huang [3]
+  Abstract—This paper addresses an important issue, known as   rigorously proved that the input weights and hidden layer biases
+sensor  drift that behaves a nonlinear dynamic property  in   can be randomly assigned if the activation function is infinitely
+electronic nose (E-nose), from the viewpoint of machine learning.    differentiable,  and  also  showed  that  single SLFN  with
+Traditional methods for drift compensation are laborious and
+                                                       randomly generated additive or RBF nodes with such activation
+costly due to the frequent acquisition and labeling process for
+gases samples recalibration. Extreme learning machines (ELMs)    functions can universally approximate any continuous function
+have been confirmed  to be  efficient and  effective  learning   on any compact subspace of Euclidean space [4].
+techniques for pattern  recognition and  regression. However,      In recent years, ELM has witnessed a number of improved
+ELMs primarily focus on the supervised, semi-supervised and   versions in models, algorithms and real-world applications.
+unsupervised learning problems in single domain  (i.e. source  ELM shows a comparable or even higher prediction accuracy
+domain). To our  best  knowledge, ELM  with  cross-domain
+                                                              than that of SVMs which solves a quadratic programming
+learning capability has never been studied. This paper proposes a
+unified framework, referred to as Domain Adaptation Extreme   problem. In [3], their differences have been discussed. Some
+Learning Machine (DAELM), which learns a robust classifier by    specific examples of improved ELMs have been  listed as
+leveraging a limited number of labeled data from target domain    follows. As the output weights are computed with predefined
+for drift compensation as well as gases recognition in E-nose   input weights and biases, a set of non-optimal input weights and
+systems, without loss of the computational efficiency and learning   hidden biases may exist. Additionally, ELM may require more
+ability  of  traditional ELM. In  the unified framework, two
+                                                           hidden neurons than conventional learning algorithms in some
+algorithms called DAELM-S and DAELM-T are proposed for the
+purpose of  this paper, respectively. In order to percept the    special applications. Therefore, Zhu  et al [5] proposed an
+differences among ELM, DAELM-S and DAELM-T, two remarks   evolutionary ELM for more compact networks that speed the
+are provided. Experiments on the popular sensor drift data with   response of trained networks. In terms of the imbalanced
+multiple batches collected by E-nose system clearly demonstrate   number  of  classes,  a  weighted ELM was proposed  for
+that the proposed DAELM significantly outperforms existing drift    binary/multiclass classification tasks with both balanced and
+compensation methods without cumbersome measures, and also
+                                                          imbalanced data distribution [6]. Due to that the solution of
+bring new perspectives for ELM.
+                                      ELM is dense which will require longer time for training in
+  Index Terms—Drift compensation, electronic nose, extreme    large scale applications, Bai et al [7] proposed a sparse ELM for
+learning machine, domain adaptation, transfer learning            reducing storage space and testing time. Besides, Li et al [8]
+                                                                   also proposed a fast sparse approximation of ELM for sparse
+                                                                         classifiers training at a rather low complexity without reducing
+                               I. INTRODUCTION                          the generalization performance. For all the versions of ELM
+  XTREME learning machine (ELM), proposed for solving a   mentioned above, supervised learning framework was widely
+    single layer feed-forward network (SLFN) by Huang et al   explored in application which limits  its ability due to theE
+[1, 2], has been proven to be effective and efficient algorithms    difficulty in obtaining the labeled data. Therefore, Huang et al
+for pattern classification and regression in different  fields.    [9] proposed a semi-supervised ELM  for classification, in
+ELM can analytically determine the output weights between   which a manifold regularization with graph Laplacian was set,
+the  hidden  layer  and  output  layer  using Moore-Penrose   and an unsupervised ELM was also explored for clustering.
+generalized inverse by adopting the square loss of prediction      In the past years, the contributions to ELM theories and
+error, which then turns into solving a regularized least square    applications have been made substantially by researchers from
+problem efficiently in closed form. The hidden layer output is   various fields. However, with the rising of big data, the data
+activated by an infinitely differentiable function with randomly    distribution  obtained  in  different  stages  with  different
+                                                             experimental  conditions may  change,  i.e.  from  different
+                                                           domains. It is also well know that E-nose data collection and
+   This work was supported by National Natural Science Foundation of China
+                                                                data  labeling  is  tedious and  labor  ineffective, while  the(61401048),  Hong  Kong  Scholar  Program  (XJ2013044)  and  China
+Postdoctoral Science Foundation (2014M550457).                             classifiers trained by a small number of labeled data are not
+   L. Zhang is with College of Computer Science, Chongqing University,   robust and therefore lead to weak generalization, especially for
+Chongqing 400044, China and also with Department of Computing, The Hong    large-scale   application.  Though ELM  performs   better
+Kong Polytechnic University, Hong Kong (e-mail: leizhang@cqu.edu.cn)
+   D. Zhang is with Department of Computing, The Hong Kong Polytechnic    generalization when a number of labeled data from source
+University, Hong Kong (e-mail: csdzhang@comp.polyu.edu.hk).
+
+=== PDF 第 2 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+
+domain is used in learning, the transferring capability of ELM    recognition. Finally, Section V concludes the paper.
+is reduced with a limited number of labeled training instances
+from target domains. Domain adaptation methods have been                                 II. RELATED WORK
+proposed for robust classifiers learning by leveraging a few
+                                                            A. Sensor Drift Compensation in Electronic Nose
+labeled instances from  target domains [10-14] in machine
+                                                                   Electronic nose  is an  intelligent multi-sensor system orlearning community and computer vision [15].  It  is worth
+                                                                               artificial olfaction system, which is developed as instrument fornoting that domain adaptation is different from semi-supervised
+                                                            gas recognition [18, 19],  tea quality assessment [20, 21],
+learning which assumes that the labeled and unlabeled data are
+                                                           medical  diagnosis  [22],  environmental  monitor  and  gas
+from the same domain in classifier training.
+                                                                concentration estimation [23, 24], etc. by coupling with pattern
+   In this paper, we extend ELMs to handle domain adaptation                                                                recognition and gas sensor array with cross-sensitivity and
+problems for improving the transferring capability of ELM                                                          broad spectrum characteristics. An excellent overview of the
+between  multiple domains  with  very few  labeled guide                                                         E-nose and techniques for processing the sensor responses can
+instances in target domain, and overcome the generalization   be referred to as [32], [33].
+disadvantages  of ELM   in  multi-domains   application.     However, sensors are often operated over a long period in
+Specifically, we  address  the  problem  of  sensor   drift   real-world application and lead to aging that seriously reduces
+compensation in E-nose by using the proposed cross-domain    the lifetime of sensors. This is so called sensor drift caused by
+learning  framework.  Inspired  by ELM  and  knowledge   unknown dynamic  process, such  as  poisoning,  aging  or
+adaptation, a unified domain adaptation ELM framework is   environmental variations [34]. Sensor drift has deteriorated the
+proposed for sensor drift compensation. The merits of this   performance of classifiers [25] used for gas recognition of
+paper include:                                            chemosensory systems or E-noses, and plagued the sensory
+ To the best of our knowledge, there is no report that couples   community for many years. Therefore, researchers have to
+   domain  adaptation  with ELM framework  in machine    re-train the classifier using a number of new samples in a period
+   learning community, while this paper provides several new    regularly for recalibration. However, the tedious work  for
+                                                                          classifier retraining and acquisition of new labeled samples   perspectives for exploring ELM theory.
+                                                                  regularly seems to be impossible for recalibration, due to the We integrate a new methodology i.e. domain adaptation
+                                                            complicated gaseous experiments of E-nose and labor cost.  ELM in E-nose for sensor  drift compensation and gas
+                                                    The drift problem can be formulated as follows.
+    recognition. The propose DAELM is a unified classifier
+                                                         Suppose ऎଵ, ऎଶ,⋯, ऎ௄ are gas sensor data sets collected by   learning framework with knowledge adaptability and well
+                                                        an E-nose with K batches ranked according to the time intervals,
+   addressed the problem of drift as well as gas recognition.
+                      = 1, ⋯, ܭ , ܠ௝௜ denotes a feature vector of One method of DAELM, called source domain adaptation                                                      where ऎ௜= ൛ܠ௝௜ൟ௝ୀଵே೔,
+  ELM (DAELM-S) which learns a classifier by using a    the j-th sample in batch i, and Ni is the number of samples in
+   number of labeled data from the source domain, and   batch i. The sensor drift problem is that the feature distributions
+   leveraging a limited number of labeled samples from target   of ऎଶ, ⋯, ऎ௄ do not obey the distribution of ऎଵ. As a result,
+   domain as regularization, is proposed intuitively.              the classifier trained using the labeled data of ऎଵ has degraded
+ Another  method  of DAELM,  called  target  domain   performance when tested on ऎଶ, ⋯, ऎ௄ due to the deteriorated
+   adaptation ELM (DAELM-T) is also proposed. DAELM-T    generalization ability caused by drift. Generally, the mismatch
+    learns a  classifier using a  limited number of  labeled   of  distribution between ऎଵ and ऎ௜ becomes  larger  with
+   instances  from  target  domain,  while  the  remaining    increasing batch index  i (i>1) and aging. From the angle of
+   numerous  unlabeled  data  are  also  fully  exploited by   domain  adaptation,  in  this  paper, ऎଵ  is  called  source
+                                                              domain/auxiliary domain (without  drift) with labeled data,   approximating the prediction of a pre-learned base classifier
+    trained in source domain to that of the learned classifier,   ऎଶ, ⋯, ऎ௄ are referred to as target domain (drifted) in which
+                                                           only a limited number of labeled data is available.    into which many existing classifiers can be incorporated as
+                                                                        Drift compensation has been  studied  for many  years.   the base classifier.
+                                                                Generally, drift compensation methods can be divided into
+ Both DAELM-S and DAELM-T can be formed into a
+                                                                  three  categories: component  correction methods,  adaptive
+   unified ELM framework, in which two steps including
+                                                           methods,  and  machine  learning  methods.  Specifically,
+   random feature mapping and output weights training are                                                                  multivariate component correction, such as CCPCA [35] which
+    referred and our DAELM holds the merits of ELM. In both                                                               attempts to find the drift direction using PCA and remove the
+   methods, the final solution can be analytically determined,                                                                             drift component is recognized as a popular method in periodic
+   and the generalization performance is guaranteed in E-nose    calibration. However, CCPCA assumes that the data from all
+    application.                                                    classes behaves in the same way in the presence of drift that is
+  The rest of this paper is organized as follows. In Section II,   not always  the  case. Additionally, evolutionary algorithm
+related work in sensor drift compensation and a brief review of   which optimizes a multiplicative correction factor for drift
+ELM are presented. In Section  III, the proposed DAELM   compensation [36] was proposed as an adaptive method.
+framework including two specific algorithms: DAELM-S and   However, the generalization performance of the correction
+DAELM-T  is  presented.  In  Section  IV, we  present  the    factor is limited for on-line use due to the nonlinear dynamic
+experiments on the popular sensor drift data collected by an   behavior  of sensor  drift.  Classifier ensemble  in machine
+E-nose for 3 years, and the results of drift compensation and gas    learning was  first proposed in [26] for drift compensation,
+
+=== PDF 第 3 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+
+which has shown improved gas recognition accuracy using the       If the number N of training patterns is smaller than L, an
+data  with  long  term  drift. An  overview  of  the  drift   under-determined least square problem would be handled. In
+compensation is referred to as [25]. Other recent methods to    this case, the solution of (2) can be obtained as
+cope with drift can be referred to as [27]-[29].                                                             ଵ
+  Though researchers have paid more attention to sensor drift             ઺∗= ۶ ୘ቀ۶۶ ୘+ ۷   ܂                (4)                                                                                                                ஼ቁି
+and aim to find some measures for drift compensation, sensor
+drift is still a challenging issue in machine olfaction community   where ۷ ே×ே denotes the identity matrix.
+and sensory field. To our best knowledge, the existing methods      Therefore, in classifier training of ELM, the output weights
+are limited in dealing with sensor  drift due to their weak   can be computed by using (3) or (4) depending on the number
+generalization to completely new data in presence of drift.   of training instances and the number of hidden nodes. We refer
+Therefore, we aim to enhance the adaptive performance of    interested readers to as [1] for more details of ELM theory and
+classifiers  to new  drifting/drifted data using cross-domain    the algorithms.
+learning  with  very  low  complexity.   It  would  be  very
+meaningful and interesting to train a classifier using very few        III. PROPOSED DOMAIN ADAPTATION ELM FRAMEWORK
+labeled new samples (target domain) without giving up the
+                                                                   In  this section, we present formulation of the proposed
+recognized “useless” old data (source domain), and realize
+                                                      domain adaptation ELM framework, in which two methodseffective  and   efficient  knowledge   transfer   (i.e.   drift
+                                                                    referred to as Source Domain Adaptation ELM (DAELM-S)compensation) from source domain to multiple target domains.
+                                                       and  Target  Domain  Adaptation ELM (DAELM-T)  are
+B.  Principle of ELM                                          introduced with their learning algorithms, respectively.
+  Given N samples [ܠ ଵ, ܠ ଶ, ⋯, ܠ ே] and their corresponding                                                            A. Source Domain Adaptation ELM (DAELM-S)
+ground  truth [ܜ ଵ, ܜ ଶ, ⋯, ܜ ே] , where ܠ ௜= [ݔ ௜ଵ, ݔ ௜ଵ, ⋯, ݔ ௜௡]୘∈
+ℝ௡ and ܜ ௜= [ݐ௜ଵ, ݐ௜ଵ, ⋯, ݐ௜௠]୘∈ℝ௠, n and m denote the     Suppose that the source domain and  target domain are
+                                                                represented by “S” and “T”. In this paper, we assume that all thenumber of input and output neurons, respectively. The output of
+                                                          samples in the source domain are labeled data.the hidden layer is denoted as ℋ(ܠ ௜) ∈ℝଵ×௅, where L is the
+                                                     The proposed DAELM-S aims to learn a classifier ઺ௌ usingnumber of hidden nodes and ℋ(∙) is the activation function
+                                                                                all labeled instances from the source domain by leveraging a(e.g. RBF function, sigmoid function). The output weights
+                                                                  limited number of labeled data from  target domain. Thebetween the hidden layer and the output layer being learned is
+                                          DAELM-S can be formulated asdenoted as ઺∈ℝ௅×௠.
+  Regularized ELM aims to solve the output weights by                 ଵ            ଵ  ேೄ      ଶ      ଵ  ே೅      ଶ
+                                                                                                                                            ೔                                                                                                                               (5)                                                       ଶ‖઺ௌ‖ଶ+ ܥௌ ଶ∑ ௜ୀଵฮ૆ௌ௜ฮ + ܥ ଶ∑ ௝ୀଵฮ૆்௝ฮminimizing the squared loss summation of prediction errors      min઺ೄ,૆ೄ೔,૆೅
+and the norm of the output weights for over-fitting control,            ۶ௌ௜઺ௌ= ܜ ௌ௜−૆ௌ௜,= 1, … ,ௌ
+                                                                                                      s. t. ቊ                                          (6)
+formulated as follows                                  ۶்௝઺ௌ= ܜ்௝−૆்௝,= 1,… ,
+
+                       ܥ ∙                                                      where ۶ௌ௜∈ℝଵ×௅, ૆ௌ௜∈ℝଵ×௠, ܜ ௌ௜ ∈ℝଵ×௠ denote the output of                        ଵଶ‖઺‖ଶ+      ቊmin઺ℒா௅ெ=                                     ଵଶ∙∑ ே௜ୀଵ‖૆௜‖ଶ         (1)                                                           hidden layer, the prediction error and the label w.r.t. the i-th
+           ݏ . ݐ . ℋ(ܠ ௜)઺= ܜ ௜−૆௜,= 1,… ,
+                                                                     training instance ܠ ௌ௜ from the source domain, ۶்௝∈ℝଵ×௅,૆்௝∈
+where ૆௜ denotes the prediction error w.r.t. to the i-th training                                                    ℝଵ×௠, ܜ்௝∈ℝଵ×௠ denote  the  output of hidden  layer,  the
+pattern, and C is a penalty constant on the training errors.                                                                  prediction error and the label vector with respect to the j-th
+  By substituting the constraint term in (1) into the objective
+                                                            guide samples ܠ்௝ from the target domain, ઺ௌ∈ℝ௅×௠ is thefunction, an equivalent unconstrained optimization problem
+                                                              output weights being solved, NS and NT denote the number ofcan be obtained as follows
+                                                                     training instances and guide samples from the source domain
+                          ܥ ∙                            ܂ − ۶઺‖ଶ   (2)   and target domain, respectively, CS and CT are the penalty       min઺∈ℝಽ×೘ℒா௅ெ=                             ଵଶ‖઺‖ଶ+                                          ଵଶ∙‖
+                                                                     coefficients on the prediction errors of the labeled training data
+where ۶ = [ℋ( ܠଵ); ℋ(ܠ ଶ); … ; ℋ( ܠ ே)] ∈ℝே×௅  and  ܂ =   from source domain and target domain, respectively. In this
+[ܜ ଵ, ܜ ଶ, … , ܜ ே]୘.                                                 paper, ܜ ௌ௜,௝= 1 if pattern ܠ ௜ belongs to the j-th class, and -1
+  The optimization problem (2) is a well known regularized    otherwise. For example, ܜ ௌ௜= [1, −1, ⋯, −1]୘ if ܠ ௜ is belong
+least square problem. The closed form solution of ઺ can be    to class 1.
+easily solved by setting the gradient of the objective function (2)    From (5), we can find that the very few labeled guide
+with respect to ઺ to zero.                                                          samples from target domain can make the learning of ઺ௌ
+  There are two cases when solving ઺, i.e. if the number N of                                                                   “transferable” and  realize the knowledge  transfer between
+training patterns  is larger than L, the gradient equation  is                                                             source domain and target domain by introducing the third term
+over-determined, and the closed form solution can be obtained
+                                                                as regularization coupling with the second constraint in (6),
+as
+                                                       which makes the feature mapping of the guide samples from
+                                     ଵ                        ୘        ۷ಽ     ୘                          target domain approximate the labels recognized with the
+           ઺∗= ቀ۶ ۶ + ஼ቁି ۶ ܂                (3)   output weights ઺ௌ. The structure of the proposed DAELM-S
+where ۷௅×௅ denotes the identity matrix.                          algorithm to learn M classifiers is illustrated in Fig.1.
+
+=== PDF 第 4 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+                                                                           3rd equations into the 4th and 5th equations considering that HHT
+                       ऎௌ                                                                                is invertible, and then there is
+
+                                                                                                                                                                    ۷
+                                           ۶۶ௌ୘હௌ+ ቀ۶۶்୘+ ஼೅ቁહ் = ܜ
+                                                     ቐ                                                                                                                                                                    ۷                      (9)   ઺ௌଵ                 ઺ௌଶ                     ઺ௌெ
+                                                                                                                      ௌ                                            ۶ௌ ۶்୘હ்+ ቀ ۶ௌ ۶ௌ୘+ ஼ೄቁહௌ= ܜ
+
+                                                                                                                                                   ۷                                             ۷
+                                                            Let ۶۶ௌ୘= ऋ, ۶۶்୘+ ஼೅= ऌ, ۶                                                                                                           ௌ ۶்୘= ऍ, ۶ௌ ۶ௌ୘+ ஼ೄ=  ऎ்,ଵ௟      ऎ்,ଵ௨         ऎ்,ଶ௟      ऎ்,ଶ௨            ऎ்,ெ௟     ऎ்,ெ௨
+                                 ऎ , then Eq.(9) can be written as
+Fig. 1. Structure of DAELM-S algorithm with M target domains (M tasks). The    ൜ऋહௌ+ ऌહ் = ܜ →൜ऌିଵऋહௌ+ હ்= ऋିଵ ܜ        (10)                 ऍહ்+ऎહௌ= ܜ ௌ   ऍહ்+ ऎહௌ= ܜ ௌsolid arrow denotes the training data from source domain ऎௌ and the dashed
+arrow denotes the labeled data from target domain ऎ்௟  for classifier learning.                                                    Then હௌ and હ்  can be solved asThe unlabeled data from target domain ऎ்௨ are not used in learning.
+  Algorithm 1. DAELM-S                              ൜હௌ= (ऍऌିଵऋ−ऎ)ିଵ(ऍऌିଵ ܜ்− ܜ ௌ)                (11)                                      હ்= ऌିଵ ܜ்−ऌିଵऋ(ऍऌିଵऋ−ऎ)ିଵ(ऍऌିଵ ܜ்− ܜ ௌ)
+  Input:
+    Training samples {܆ ௌ, ܜௌ} = { ܠௌ௜, ܜௌ௜}௜ୀଵேೄof the source domain S;           Consider the 1st equation in (8), we obtain the output weights as
+    Labeled guide samples { ܆், ܜ்} = {ܠ்௝, ܜ்௝}௝ୀଵே೅  of the target domain T;
+   The tradeoff parameter CS and CT for source and target domain.       ઺ௌ= ۶ௌ୘હௌ+ ۶்୘હ்
+  Output:                                 = ۶ௌ୘(ऍऌିଵऋ−ऎ)ିଵ(ऍऌିଵ ܜ்− ܜ ௌ) + ۶்୘[ऌିଵ ܜ்−
+   The output weights ઺ௌ;                                 ऌିଵऋ(ऍऌିଵऋ−ऎ)ିଵ(ऍऌିଵ ܜ்− ܜ ௌ)]           (12)
+   The predicted output ܡ்௨ of unlabeled data in target domain.
+  Procedure:                                             where I is the identity matrix with size of NS.
+  1. Initialize the ELM network of L hidden neurons with random input
+                                                           For the case that the number of training samples NS is larger  weights W and hidden bias B.
+  2. Calculate the output matrix ۶ ௌ and ۶of hidden layer with source and     than L (NS>L), ۶ௌ has more rows than columns and is of full
+  target domains as ۶ ௌ= ℋ(܅ ∙ ܆ ௌ+ ۰) and ۶்= ℋ(܅ ∙ ܆+ ۰).        column rank, which is an over-determined least square problem.
+  3. If NS<L, compute the output weights ઺ௌ using (12);                   Then, we can obtain from the 1st equation in (8) that હௌ=
+    Else, compute the output weights ઺ௌ using (13).
+                                                                ( ۶ௌ ۶ௌ୘)ିଵ(۶ௌ઺ௌ− ۶ௌ ۶்୘હ்), after which is substituted into  4. Calculate the predicted output ܡ்௨ using (16).
+  Return The output weights ઺ௌ and predicted output ܡ்௨.                   the 4th and 5th equations, we can calculate the output weights ઺ௌ
+                                                                as follows
+  To solve  the optimization  (5),  the Largange  multiplier                          ୘               ۷           ୘
+                                                 ۶ௌ ۶ௌ઺ௌ+                                                        ۶ௌ୘હௌ= ۶ௌ ܜ ௌ                                                                                                          ஼ೄequation is formulated as                       ۶ௌ઺ௌ+ ૆ௌ= ܜ ௌ
+                                                                    ൜        →ቐ                 ۷
+                       ଵ            ஼ೞ  ேೄ      ଶ                                    ۶்઺ௌ+ ૆்= ܜ    ۶்઺ௌ+          ܜܮ ൫઺ௌ,૆ௌ௜, ૆்௝, ߙ ௌ, ߙ்൯= ଶ‖઺ௌ‖ଶ+ ଶ∑ ௜ୀଵ ฮ૆ௌ௜ฮ +                               ஼೅હ்=
+                                                                                                                                   ۷
+           ۶ௌ௜઺ௌ− ܜ ௜+ௌ   ૆ௌ௜൯−હ்൫ ۶்௜઺்− ܜ்௜+ ૆்௜൯                                      ۶ௌ୘ ۶ௌ઺ௌ+                                              ۶ௌ୘(۶ௌ ۶ௌ୘)ିଵ( ۶ௌ઺ௌ− ۶ௌ ۶்୘હ்) = ۶ௌ୘ ܜ ௌ஼೅ଶ∑ ே೅௝ୀଵฮ૆்௝ฮ ଶ −હௌ൫                                                                                   ஼ೄ                                   →൝
+                                                            (7)                                                                                        હ் = ܥ்( ܜ்− ۶்઺ௌ)
+where હௌ and હ்  denote the multiplier vectors.
+  By  setting  the   partial   derivation  with  respect   to  →ቀ۶ௌ୘ ۶ௌ+  ۷    ஼೅ ۶்୘ ۶்ቁ઺ௌ= ۶ௌ୘ ܜ ௌ+ ஼೅ ۶்୘ ܜ                                                     ஼ೄ+ ஼ೄ                       ஼ೄ
+઺ௌ,૆ௌ௜, ૆்௝,હௌ, હ்  as zero, we have                                             ୘                     ୘                                 →઺ௌ= ( ۷ + ܥௌ ۶ௌ ۶ௌ+ ܥ۶்୘ ۶்)ିଵ(ܥௌ ۶ௌ ܜ ௌ+ ܥ۶்୘ ܜ்) (13)
+                ப௅
+                                     ௌ୘હௌ+ ۶்୘હ்                                                      where I is the identity matrix with size of L.        ⎧ ப઺ೄ= 0 →઺ௌ= ۶
+                0 → હௌ= ܥௌ૆ௌ
+                                                                equivalent unconstrained optimization problem in matrix form                         ⎪⎪⎪ ப૆ೄ=ப௅                 ୘                             In  fact, the optimization (5) can be reformulated as an
+                ப௅
+            ப૆೅= 0 →  હ் = ܥ்૆்୘                    (8)   by substituting the constraints into the objective function,        ⎨
+                ப௅                                                                        ଵ             ଵ
+                                                                                                           ௌ ଶ‖ ܜ ௌ− ۶ௌ઺ௌ‖ଶ+           பહೄ= 0 → ۶ௌ઺ௌ− ܜ ௌ+ ૆ௌ= 0              min઺ೄ ܮ ஽஺ா௅ெିௌ(઺ௌ) = ଶ‖઺ௌ‖ଶ+ ܥ                                                                     ଵ                         ⎪⎪⎪                ப௅                                            ܥ ଶ‖ ܜ்− ۶்઺ௌ‖ଶ                                    (14)                0 → ۶்઺ௌ− ܜ்+ ૆் = 0        ⎩ பહ೅=
+                                             By setting the gradient of ܮ ஽஺ா௅ெିௌ w.r.t. ઺ௌ to be zero,
+where HS and HT are the output matrix of hidden layer with
+respect to the labeled data from source domain and target  ∇ ܮ ஽஺ா௅ெିௌ= ઺ௌ− ܥௌ ۶ௌ୘(ܜ ௌ− ۶ௌ઺ௌ) − ܥ۶்୘( ܜ்− ۶்઺ௌ)
+domain,  respectively. To  analytically  determine ઺ௌ,  the        = 0                                        (15)
+multiplier vectors હௌ and હ்  should be solved first.
+                                                           Then, we can easily solve (15) to obtain ઺ௌ formulated in (13).  For the case that the number of training samples NS is smaller
+                                                           For recognition of the numerous unlabeled data in targetthan L (NS<L), then ۶ௌ will have more columns than rows and
+                                                          domain, we calculate the output of DAELM-S network asbe of full row rank, which leads to a under-determined least
+square problem, and  infinite number of solutions may be              ܡ்௨௞= ۶்௨௞∙઺ௌ,= 1,… ,௨           (16)
+obtained. To handle this problem, we substitute the 1st, 2nd, and
+
+=== PDF 第 5 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+where ۶்௨௞  denote the hidden layer output with respect to the    ઺்− ܥ۶்୘( ܜ்− ۶்઺்) − ܥ்௨ ۶்௨୘( ۶்௨઺஻− ۶்௨઺்) = 0
+k-th unlabeled vector in target domain, and ௨ is the number                                                           (19)
+of unlabeled vectors in target domain. The index corresponding    If NT>L, then we can have from (19) that
+to the maximum value in ܡ்௨௞  is the class of the k-th sample.                               ୘                                                                                      ઺் = (۷ + ܥ۶்୘ ۶்+ ܥ்௨ ۶்௨ ۶்௨)ିଵ( ܥ۶்୘ ܜ்+  For   implementation,   the  DAELM-S   algorithm    is
+                                            ܥ்௨ ۶்௨୘ ۶்௨઺஻)                                       (20)summarized as Algorithm 1.
+                                                      where I is the identity matrix with size of L.B.  Target Domain Adaptation ELM (DAELM-T)
+                                                                                 If NT<L, we would  like  to obtain ઺்  of the proposed
+   In the proposed DAELM-S, the classifier ઺ௌ is learned on                                         DAELM-T according to the solving manner in DAELM-S.
+the source domain with the very few labeled guide samples
+                                                            Let ܜ்௨= ۶்௨઺஻, the model (17) can be re-written as
+from  the  target domain  as  regularization. However,  the
+unlabeled  data  is  neglected which can  also improve  the                ଵ             ଵ  ே೅      ଶ       ଵ  ே೅ೠ      ଶ
+                                                                                                                                        ೔                                                     ଶ‖઺்‖ଶ+ ܥ ଶ∑ ௜ୀଵ ฮ૆்௜ฮ + ܥ்௨ ଶ∑ ௝ୀଵ ฮ૆்௨௝ฮ                                                              min઺೅,૆೅೔,૆೅ೠperformance of classification [17]. Different from DAELM-S,
+                                             ۶்௜઺்= ܜ்௜−૆்௜,= 1,… ,DAELM-T aims to learn a classifier ઺்  on a very limited                                                                                             s.t. ቊ              ௝                            (21)
+number of labeled samples from target domain, by leveraging           ۶்௨௝઺் = ܜ்௨ −૆்௨௝,= 1, … ,௨
+numerous unlabeled data in target domain, into which a base
+                                                    The Lagrange multiplier equation of (21) can be written as
+classifier ઺஻ trained by source data  is  incorporated. The
+proposed DAELM-T is formulated as                                                       ଵ          ஼೅  ே೅      ଶ
+                                                  ܮ ൫઺், ૆்௜, ૆்௨௜, હ், હ்௨൯= ଶ‖઺்‖ଶ+ ଶ∑ ௜ୀଵฮ૆்௜ฮ +
+                         ଵ             ଵ                                         ଶ
+min઺೅     ܮ ஽஺ா௅ெି்  (઺்) = ଶ‖઺்‖ଶ+ ܥ ଶ‖ ܜ்− ۶்઺்‖ଶ+        ஼೅ೠ                               ଶ∑ ே೅ೠ௝ୀଵ ฮ૆்௨௝ฮ −હ்൫ ۶்௜઺்− ܜ்௜+ ૆்௜൯−    ଵ
+ܥ்௨ ଶ‖ ۶்௨઺஻− ۶்௨઺்‖ଶ                                (17)   હ்௨൫ ۶்௨௜઺்− ܜ்௨௜ + ૆்௨௜൯                              (22)
+
+where ઺்  denotes the learned classifier, ܥ், ۶், ܜare the same  By   setting   the   partial   derivation   with   respect   to
+as  that  in DAELM-S, ܥ்௨, ۶்௨ denote  the  regularization   ઺், ૆்௜, ૆்௨௝, હ்,હ்௨ to be zero, we have
+parameter and the output matrix of the hidden layer with
+                                                                                 ப௅
+respect to the unlabeled data in target domain. The first term is                                                                                                   ்௨୘હ்௨                                             ⎧ ப઺೅= 0 →  ઺் = ۶்୘હ்+ ۶
+to against the over-fitting, the second term is the least square                 ப௅
+                                                              0 →  હ் = ܥ்૆்୘loss function, and the third term is the regularization which                                                                                                                                      ⎪⎪⎪ ப૆೅=
+means the domain adaptation between source domain and                 ப௅                    ୘
+                                                              0 → હ்௨= ܥ்௨૆்௨                (23)                                                             ப૆೅ೠ=target domain. Note that ઺஻ is a base classifier learned with        ⎨
+source data. In this paper, regularized ELM is used to train a                  ப௅
+base classifier ઺஻ by solving                                                                                                                                      ⎪⎪⎪ பહ೅=ப௅   0 → ۶்઺்− ܜ்+ ૆்= 0
+                                                          பહ೅ೠ= 0 → ۶்௨઺்− ܜ்௨+ ૆்௨= 0                        ܥௌ                                            ܜ ௌ− ۶ௌ઺஻‖ଶ   (18)        ⎩    min઺ಳ ܮ ா௅ெ(઺஻) = ଵଶ‖઺஻‖ଶ+                                       ଵଶ‖
+                                                                                                                                                                                               ۷
+where ܥௌ, ܜ ௌ, ۶ௌ denote the same meaning as that in DAELM-S.    To  solve  ઺்    ,   let ۶்௨ ۶்୘= ङ, ۶                                                                                                  ்௨ ۶்௨୘+ ஼೅ೠ= च,
+  The structure of the proposed DAELM-T is described in Fig.                                                  ۷
+                                    ۶۶்௨୘= छ, and ۶۶்୘+ ஼೅= ज,2, from which we can see that the unlabeled data in target
+                                              By calculating in the same way as (9), (10), and (11), we getdomain have also been exploited.
+                                         ൜હ்= (छचିଵङ−ज)ିଵ(छचିଵ ܜ்௨− ܜ்)
+                       ऎௌ                        હ்௨= चିଵ ܜ்௨−चିଵङ(छचିଵङ−ज)ିଵ(छचିଵ ܜ்௨− ܜ்)
+                                                                                                                       (24)
+                                                               Therefore, when NT<L, the output weights can be obtained as
+    ઺்ଵ      ઺஻ଵ            ઺்ଶ      ઺஻ଶ                ઺்ெ     ઺஻ெ         ઺் = ۶்୘હ்+ ۶்௨୘હ்௨
+                                     = ۶்୘(छचିଵङ−ज)ିଵ(छचିଵ ܜ்௨− ܜ்) + ۶்௨୘[चିଵ ܜ்௨−
+                                               चିଵङ(छचିଵङ−ज)ିଵ(छचିଵ ܜ்௨− ܜ்)]           (25)
+  ऎ்,ଵ௟      ऎ்,ଵ௨         ऎ்,ଶ௟      ऎ்,ଶ௨             ऎ்,ெ௟     ऎ்,ெ௨       where ܜ்௨= ۶்௨઺஻, and I is the identity matrix with size of NT.
+                                                           For recognition of the numerous unlabeled data in target
+                                                          domain, we calculate the final output of DAELM-T as
+Fig. 2. Structure of DAELM-T algorithm with M target domains (M tasks). The
+solid arrow connected with ࡰௌ denotes the training for base classifier ઺஻, the               ܡ்௨௞= ۶்௨௞∙઺்,= 1,… ,௨          (26)
+dashed line connected with ࡰ்௨ denotes the tentative test of base classifier using
+the  unlabeled  data  from  target  domain,  the  solid  arrow  connected   where ۶்௨௞  denote the hidden layer output with respect to the
+with ࡰ்௟ denotes the terminal classifier learning of ઺், and the dashed arrow
+                                                                     k-th unlabeled sample vector in target domain, and ௨ is theconnected between ઺஻ and ઺்  denotes the regularization for learning ઺்.
+                                                    number of unlabeled vectors in target domain.
+                                                           For implementation in experiment, the DAELM-T algorithm
+  To solve the optimization (17), by setting the gradient of                                                                                is summarized as Algorithm 2.
+ܮ ஽஺ா௅ெି்   with respect to ઺்  to be zero, we then have               Algorithm 2. DAELM-T
+∇ܮ ஽஺ா௅ெି்  =
+
+=== PDF 第 6 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+
+ Input:                                      DAELM-S learns a classifier using the labeled training data in
+    Training samples {܆ ௌ, ܜௌ} = { ܠௌ௜, ܜௌ௜}௜ୀଵேೄof the source domain S;            source domain but draw some new knowledge by leveraging a
+   Labeled guide samples { ܆், ܜ்} = {ܠ்௝, ܜ்௝}௝ୀଵே೅  of the target domain T;        limited number of labeled samples from target domain, such
+    Unlabeled samples { ܆்௨} = { ܠ்௨௞}௞ୀଵே೅ೠ of the target domain T;               that the knowledge from target domain can be effectively
+   The tradeoff parameters CS, CT and CTu.
+                                                                    transferred  to  source  domain  for  generalization.  Whilst Output:
+   The output weights ઺்;                            DAELM-T attempts to train a classifier using a limited number
+   The predicted output ܡ்௨ of unlabeled data in target domain.              of labeled data from target domain as “main knowledge” but
+ Procedure:                                                      introduces a  regularizer  that minimizes the  error between
+  1. Initialize the ELM network of L hidden neurons with random input
+ weights W1 and hidden bias B1.                                      outputs of DAELM-T classifier ઺்  and the base classifier ઺஻
+  2. Calculate the output matrix HS of hidden layer with source domain as    computed on the unlabeled input data.
+ ۶ ௌ= ℋ( ܅ଵ∙ ܆ ௌ+ ۰ଵ).
+  3. If NS<L, compute the output weights ઺஻ of the base classifier using (4);
+                                                                                 IV. EXPERIMENTS    Else, compute the output weights ઺஻ of the base classifier using (3).
+  4. Initialize the ELM network of L hidden neurons with random input        In this section, we will employ the sensor drift compensation
+ weights W2 and hidden bias B2.
+                                                           experiment on the E-nose olfactory data by using the proposed  5. Calculate the hidden layer output matrix ۶and ۶்௨ of labeled and
+ unlabeled data in target domains as ۶= ℋ(܅ଶ∙ ܆்+ ۰ଶ)and ۶்௨=   DAELM-S and DAELM-T algorithms.
+ ℋ( ܅ଶ∙ ܆்௨+ ۰ଶ).
+  6. If NT<L, compute the output weights ઺்  using (25);                    A.  Description of Experimental Data
+    Else, compute the output weights ઺்  using (20).                       For verification of the proposed DAELM-S and DAELM-T
+  7. Calculate the predicted output ܡ்௨ using (26).
+                                                                 algorithms, the long-term sensor drift big data of three years Return The output weights ઺்  and predicted output ܡ்௨.
+                                                                       that was released in UCI Machine Learning Repository [31] by
+                                                          Vergara et al. [26, 30] is exploited and studied in this paper.Remark 1: From the algorithms of DAELM-S and DAELM-T,
+                                                    The sensor drift big dataset was gathered during the periodwe observe that the same two stages as ELM are included: (1)
+                                                       from January 2008 to February 2011 with 36 months in a gasfeature mapping with randomly selected weights and biases; (2)
+                                                                 delivery  platform.  Totally,  this  dataset  contains  13,910output weights  computation. For ELM,  the  algorithm  is
+                                                        measurements (observations) from an electronic nose systemconstructed and implemented  in a single domain (source
+                                                            with 16 gas sensors exposed to 6 kinds of pure gaseousdomain),  as  a  result,  the  generalization  performance  is
+                                                              substances including acetone, acetaldehyde, ethanol, ethylene,degraded in new domains. In the proposed DAELM framework,
+                                                      ammonia,  and  toluene  at  different  concentration  levels,a limited number of labeled samples and numerous unlabeled
+                                                                    individually. For each sensor, 8 features were extracted, and adata in  target domain are exploited without changing the
+                                                           128-dimensional feature vector (8 features × 16 sensors) forunified ELM framework, and the merits of ELM are inherited.
+                                                           each observation is formulated as a result. We refer readers toThe  framework  for DAELM  might  draw  some  new
+                                                                as [26] for specific technical details on how to select the 8perspectives of domain adaptation for developing ELM theory.
+                                                                   features for each sensor. In total, 10 batches of sensor data thatRemark 2: We observe that the DAELM-S has similar structure
+                                                                  collected in different time intervals are included in the dataset.
+in model and  algorithm  with DAELM-T. The  essential
+                                                  The details of the dataset are presented in Table I.
+difference lies in that numerous unlabeled data which may be
+useful for improving generalization performance are exploited
+in DAELM-T through a pre-learned base classifier. Specifically,
+
+                                     TABLE I
+                         EXPERIMENTAL DATA OF SENSOR DRIFT IN ELECTRONIC NOSE
+
+            Batch ID       Month        Acetone     Acetaldehyde      Ethanol      Ethylene     Ammonia      Toluene      Total
+             Batch 1            1, 2           90            98            83          30           70           74        445
+             Batch 2        3~10          164           334           100         109          532           5        1244
+             Batch 3        11, 12, 13        365           490           216         240          275           0        1586
+             Batch 4         14, 15          64            43            12          30           12           0         161
+             Batch 5          16           28            40            20          46           63           0         197
+             Batch 6      17, 18, 19, 20      514           574           110          29           606          467       2300
+             Batch 7          21           649           662           360         744          630          568       3613
+             Batch 8         22, 23          30            30            40          33           143          18        294
+             Batch 9         24, 30          61            55           100          75           78          101        470
+            Batch 10         36           600           600           600         600          600          600       3600
+
+  For visualization of the drift behavior existing in the dataset,  we consider it as a space distribution adaptation using transfer
+we first plot the sensor response before and after drifting. We    learning and realize the drift compensation in decision level.
+view the data in batch 1 as non-drift, and select batch 2, batch 7,   Therefore, to observe the space distribution variation with drift,
+and batch 10 as drifted data, respectively, and the response is   we apply principal component analysis (PCA) on the dataset,
+given in Fig. 3. It’s known that sensor drift shows nonlinear   and project the data into a 2D subspace based on the first two
+behavior  in  a  multi-dimensional  sensor  array, and  it  is   PCs. The projected 2D subspace for all data in each batch is
+impossible to  intuitively and  directly  calibrate  the sensor   shown in Fig. 4, from which we can observe the significant
+response using some linear or nonlinear transformation. Instead,   changes of data space distribution caused by drift over time.
+
+=== PDF 第 7 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+
+   40               40               20                20               10               10               20                20
+                                                                                                                                                                              before(b1)
+                                                                                                                                                                                             after(b2)
+   20               20               10                10                5                5               10                10
+                                                                                                                                                                                             after(b7)
+                                                                                                                                                                                       after(b10)
+    0                0                0                0                0                0                0                 0    response  0     20     40  0     20     40  0     20     40   0     20     40  0     20     40  0     20     40   0     20     40   0     20     40
+   Sensor 40               40               20                20               10               10                20               20
+   20               20               10                10                5                5                10               10
+
+                                                                                                                             0                                                                                                            0                                                                                          0                                                                         0                                                        0    0                     0                                       0                                                                                                                              0     20     40                                                                                                             0     20     40                                                                                           0     20     40                                                                          0     20     40                                                         0     20     40     0     20     40                       0     20     40                                        0     20     40
+                                                                    Sample index
+Fig. 3. The response of 16 sensors before (batch 1) and after drifting (batch 2, 7, and 10) under Acetone with various concentrations (i.e. 10, 50, 100, 150, 200 and
+250ppm). Totally, 40 samples including 6, 7, 7, 6, 7, and 7 samples for each concentration, respectively, are illustrated for visually shown the drift behavior.
+
+     20  Batch 1                    20 Batch 2                              Algorithm 3: SSA algorithm
+                                                                            Input:
+      PC2 0                                             PC2 0                                   The data ܆from target domain;
+                                                                   The predefined number k of labeled samples being selected.
+     -20                                   -20
+        -10   0   10   20   30                                         -10    0    10   20              Output:
+                 PC1                            PC1                       The selected k labeled guide set ௟= {ݏଵ௟, ݏଶ௟, ⋯, ݏ௞௟}.
+     20  Batch 3                    20 Batch 4                               Procedure:
+                                                                    While the number of selected labeled instances does not reach k do
+      PC2 0                                             PC2 0                                          Step1: Calculate the Euclidean distance in pair-wise from each target
+                                                                          domain, and select the farthest two patterns ݏଵ௟ and ݏଶ௟ as the labeled
+     -20                            -20
+      -20         0         20     -20         0        20                 instances which is put into the guide set ௟= { ݏଵ௟, ݏଶ௟};
+                 PC1                                                         (                                                PC1                            Step2:                                                                   To                                                                                        a pattern                                                                                                                     the                                                                                                             Euclidean                                                                                                                                  distances                                                                                                    ௟),                                                                                                                                 and the                                                                                ݔ௜, calculate                                                                                                              ݔ௜,                                 20     20  Batch 5                                                Batch 6                                                                                      nearest                                                                                           distance                                                                                                      in each                                                                                                                   pair for                                                                                                                       pattern                                                                                                                                         into the                                                                                                                                                               set                                                                                               ݔ௜ is put                                                                     ௗ(                                                                                                                  ݔ௜);
+      PC2 0                                             PC2 0                                          Step3: The pattern with the farthest distance in set ௗ( ݔ௜) is then selected
+                                                                                 as labeled sample ݏଷ௟, and update  selected labeled guide  set ௟=
+     -20                            -20                                              { ݏଵ௟, ݏଶ௟, ݏଷ௟};
+            0                 20    40         -20     0                                                20     40                                                                                  Step4: If the size of the guide set ௟ reaches the number k, break;                                               PC1                 PC1
+     20                                 20        Batch 8                        end while           Batch 7
+                                                                    Return ௟= { ݏଵ௟, ݏଶ௟, ⋯, ݏ௞௟}
+      PC2 0                                             PC2 0
+
+     -20                            -20
+      -40     -20                     0     20         0   20                                              40  60  80                              10                                                      1                  PC1                                                PC1
+     20  Batch 9                    20  Batch 10
+      PC2 0                                             PC2 0                                                          8
+
+                                                                                                     6     -20                                   -20                                                                                                                                                 3      -10     0     10     20                                       0     20     40                y
+                 PC1                           PC1
+Fig. 4. Principal component space of ten batches for all data. The drift is clearly                    4
+demonstrated by the different data distribution among batches.
+                                                                                                                                                 4
+                                                                                                     2     1                                         2
+   It’s worth noting that sensor responses after drift cannot be
+calibrated directly due to the nonlinear dynamic behavior or                    0
+chaotic  behavior  [28]  of  sensor  drift.  Therefore,  drift                      0        2        4      x 6        8        10
+compensation in decision level by data distribution adaptation                     Fig. 5. Visual description of SSA Algorithm 3.
+and machine learning is more appealing.                                                            B.  Experimental Setup
+  Considering that a small number of labeled samples (guide
+                                        We strictly follow the experimental setup in [26] to evaluatesamples) should be first selected from the target domains in the
+                                                           our DAELM framework. In default, the number of hiddenproposed DAELM-S and DAELM-T algorithms, while the
+                                                           neurons L is set as 1000, and The RBF function (i.e. radbas)labeled  target data plays an important role  in knowledge
+                                                            with kernel width set as 1 is used as activation function (i.e.adaptation, we therefore adopt a representative labeled sample
+                                                                   feature mapping function) in the hidden layer. The features areselection algorithm (SSA) based on the Euclidean distance
+                                                                 scaled appropriately to  lie in interval (-1,1). In DAELM-S ( ݔ ௣, ݔ ௤) of a sample  pair ( ݔ ௣, ݔ ௤) . For  detail,  the SSA
+                                                                 algorithm, the penalty coefficients CS and CT are empirically setalgorithm is summarized as Algorithm 3.
+                                                                as 0.01 and 10 throughout the experiments, respectively. In  The visual SSA algorithm in 2-dimensional coordinate plane
+                                         DAELM-T  algorithm, the penalty coefficient CS  for basefor selecting 5 guide samples from each target domain (batch)
+                                                                          classifier is set as 0.001, CT and CTu are set as 0.001 and 100is shown in Fig. 5 as an example. The patterns marked as “1”
+                                                            throughout  the  experiments,  respectively.  For  effectivedenote the first two selected patterns (farthest distance) in Step2.
+                                                                      verification of the proposed methods, two experimental settingsThen, the patterns marked as “2”, “3”, “4” denote the three
+                                                             according to [16] are given as follows.
+selected patterns sequentially. The SSA is for the purpose that
+                                                           Setting-1: Take batch 1 (source domain) as fixed training
+the labeled samples selected from target domains should be
+                                                                                set and tested on batch K, K=2,…,10 (target domains);representative and global in the data space, and promise the
+                                                           Setting-2:  The  training   set  (source  domain)   isgeneralization performance of domain adaptation.
+
+=== PDF 第 8 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+
+     dynamically changed with batch K-1 and tested on batch   method can be referred to as [37]. Additionally, the regularized
+    K (target domain), K=2,…,10.                 ELM with RBF function in hidden layer (ELM-rbf) from [29] is
+  Following the two settings, we realize our proposed DAELM    also compared  as  baseline  in  experiments. The  popular
+framework and compare with multi-class SVM with RBF  CC-PCA method [35] and classifier ensemble [26] for drift
+kernel (SVM-rbf), the geodesic flow kernel (SVM-gfk), and the   compensation are also reported in Setting 1 and Setting 2.
+combination  kernel  (SVM-comgfk).  Besides,  we   also    Due to the random selection of input weights between input
+compared with the semi-supervised methods such as manifold    layer and hidden layer, and bias in hidden layer under ELM
+regularization  with RBF  kernel  (ML-rbf)  and  manifold   framework, in experiments, we run the ELM, DAELM-S and
+regularization with combination kernel (ML-comgfk). The  DAELM-T for 10 times, and the average values are reported.
+above machine learning based methods have been reported for   Note that ELM is trained using the same labeled source data
+drift  compensation  [16]  using  the  same  dataset.  The   and target data as the proposed DAELM.
+formulation of geodesic flow kernel as a domain adaptation
+
+                                     TABLE II
+               COMPARISONS OF RECOGNITION ACCURACY (%) UNDER THE EXPERIMENTAL SETTING 1
+
+       Batch ID          Batch 2     Batch 3     Batch 4     Batch 5     Batch 6     Batch 7     Batch 8     Batch 9     Batch 10    Average
+     CC-PCA           67.00       48.50       41.00       35.50       55.00       31.00       56.50       46.50       30.50       45.72
+      SVM-rbf           74.36       61.03       50.93       18.27       28.26       28.81       20.07       34.26       34.47       38.94
+      SVM-gfk           72.75       70.08       60.75       75.08       73.82       54.53       55.44       69.62       41.78       63.76
+    SVM-comgfk         74.47       70.15       59.78       75.09       73.99       54.59       55.88       70.23       41.85       64.00
+       ML-rbf            42.25       73.69       75.53       66.75       77.51       54.43       33.50       23.57       34.92       53.57
+     ML-comgfk          80.25       74.99       78.79       67.41       77.82       71.68       49.96       50.79       53.79       67.28
+      ELM-rbf           70.63       66.44       66.83       63.45       69.73       51.23       49.76       49.83       33.50       57.93
+ Our DAELM-S(20)      87.57       96.53       82.61       81.47       84.97       71.89       78.10       87.02       57.42       80.84
+ Our DAELM-S(30)      87.98       95.74       85.16       95.99       94.14       83.51       86.90       100.0       53.62       87.00
+ Our DAELM-T(40)      83.52       96.34       88.20       99.49       78.43       80.93       87.42       100.0       56.25       85.62
+ Our DAELM-T(50)      97.96       95.34       99.32       99.24       97.03       83.09       95.27       100.0       59.45       91.86
+
+                                    TABLE III
+               COMPARISONS OF RECOGNITION ACCURACY (%) UNDER THE EXPERIMENTAL SETTING 2
+
+              Batch ID       1→2    2→3    3→4    4→5    5→6    6→7    7→8    8→9    9→10      Average
+             SVM-rbf          74.36     87.83     90.06     56.35     42.52     83.53     91.84     62.98      22.64        68.01
+            SVM-gfk          72.75     74.02     77.83     63.91     70.31     77.59     78.57     86.23      15.76        68.56
+          SVM-comgfk        74.47     73.75     78.51     64.26     69.97     77.69     82.69     85.53      17.76        69.40
+              ML-rbf           42.25     58.51     75.78     29.10     53.22     69.17     55.10     37.94      12.44        48.17
+           ML-comgfk         80.25     98.55     84.89     89.85     75.53     91.17     61.22     95.53      39.56        79.62
+             Ensemble          74.40     88.00     92.50     94.00     69.00     69.50     91.00     77.00      65.00        80.04
+             ELM-rbf          70.63     40.44     64.16     64.37     72.70     80.75     88.20     67.00      22.00        63.36
+       Our DAELM-S(20)     87.57     96.90     85.59     95.89     80.53     91.56     88.71     88.40      45.61        84.53
+       Our DAELM-S(30)     87.98     96.58     89.75     99.04     84.43     91.75     89.83     100.0      58.44        88.64
+       Our DAELM-T(40)     83.52     96.41     81.36     96.45     85.13     80.49     85.71     100.0      56.81        85.10
+       Our DAELM-T(50)     97.96     95.62     99.63     98.17     97.13     83.10     94.90     100.0      59.88        91.82
+
+      100                                                                     SVM-rbf                   100                                                       CCPCA
+                                                                            SVM-gfk                                                                                                                                                                                       SVM-rbf       90                                                                          SVM-comgfk                 90                                                                                                                                                                               SVM-gfk
+                                                                                     ML-rbf                                                                                           SVM-comgfk
+                                                                            ML-comgfk                                                                                                                                                                                              ML-rbf     (%)  80                                                                                                                                         (%)  80                                                                                     Ensemble                                                                                                                                                                             ML-comgfk       70                                                                                             70                                                                                  ELM-rbf                                                                                                                                                                                            ELM-rbf
+                                                                            DAELM-S(20)                                                                                       DAELM-S(20)             accuracy  60                                                                  DAELM-S(30)                                                     accuracy  60                                                                  DAELM-S(30)
+                                                                           DAELM-T(40)                                                                                      DAELM-T(40)
+       50                                                                 DAELM-T(50)                 50                                                                 DAELM-T(50)
+
+       40                                                                                    40                  Recognition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        Recognition
+       30                                                                                    30
+
+       20                                                                                    20
+
+       10
+         2     3     4     5     6     7     8     9     10                                10 2     3     4     5     6      7     8     9     10
+                                   Batch K                                                                                        Batch K
+Fig. 6. Comparisons of different methods in experimental Setting 1.               Fig. 7. Comparisons of different methods in experimental Setting 2.
+
+                                                          Table II. We consider two conditions of DAELM-S with 20
+C.  Results and Comparisons
+                                                                 labeled  target  samples  and  30  labeled  target  samples,
+ We conduct the experiments and discussion on Setting 1 and                                                                    respectively. For DAELM-T, 40 and 50 labeled samples from
+Setting 2, respectively. The recognition results of 9 batches for                                                                  the  target domain are used, respectively, considering  that
+different methods under experimental setting 1 are reported in                                         DAELM-T trains a classifier only using a limited number of
+
+=== PDF 第 9 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+
+labeled samples from target domain. For visually observing the     For studying the variations of recognition accuracy with the
+performance of all methods, we show the recognition accuracy   number k of labeled samples in target domain, different number
+on batches successively as Fig.6. From Table II and Fig.6, we   k from the set of {5, 10, 15, 20, 25, 30, 35, 40, 45, 50} is
+have the following observations:                               explored by Algorithm 3 (SSA) and the proposed DAELM
+1. SVM with the combined kernel of geodesic flow kernels   framework. Specifically, we present comparisons with different
+   (SVM-comgfk) performs better results than the popular   number of labeled samples selected from target domains. For
+  CC-PCA method and other SVM based methods in most    fair comparison with ELM, the labeled target samples are feed
+   batches, except the results of batch 4 and batch  8.  It    into ELM together with the source training samples. The results
+   demonstrates that machine learning methods show more    for experimental Setting 1 and Setting 2 are shown in Fig. 8
+   usefulness in drift compensation than traditional calibration.   and Fig. 9, respectively, from which, we have:
+2. Manifold learning with combined kernel (ML-comgfk)    1. The traditional ELM has little obvious improvement with
+   obtains an average accuracy of 67.3% and outperforms all       the increase of the labeled samples from target domains,
+   baseline   methods.    It   demonstrates   that   manifold      which clearly demonstrates that ELM has no the capability
+    regularization and combined kernel are more effective in       of knowledge adaptation.
+   semi-supervised learning with a limited number of samples.    2. Both  DAELM-S  and  DAELM-T  have   significant
+3. The generalization performance and knowledge transfer      enhancement  in  classification accuracy with increasing
+    capability of regularized ELM have been well improved by       labeled data from target domain. Note that in batch 2 and
+   the proposed DAELM. The results of our DAELM-S and       batch 10 shown in Fig. 8, our DAELM is comparative to
+  DAELM-T have an average improvement of about 30% in     ELM. The possible reason may be that little drift exist in
+   recognition accuracy than traditional ELM. The highest       batch 2 that leads to the small difference in classification
+   recognition accuracy of 91.86% under  sensor  drift  is        task. While the data in batch 10 may be seriously noised by
+   obtained using our proposed algorithm.                                 drift, the E-nose system may lose recognition ability only
+4. Both the proposed DAELM-S and DAELM-T significantly       using  batch 1  (Setting  1)  for  training. The proposed
+   outperform all other existing methods including traditional    DAELM is still much better than ELM when tested on the
+  CC-PCAM, SVM  and  manifold  regularization  based       seriously noised batch 10 in Setting 2 (Fig. 9).
+   machine learning methods. In addition, DAELM-T(50) has    3. DAELM-S has superior performance to DAELM-T when
+   an  obvious  improvement  than  DAELM-T(40)  and       the number k of labeled target samples used in knowledge
+  DAELM-S, which shows that more labeled target data is       adaptation is smaller, because DAELM-T does not consider
+   expected  for DAELM-T. While DAELM-S  can  also       the source data in classifier learning. Additionally, with the
+   perform well comparatively with fewer labeled target data.       increase of the number k, DAELM-T has a comparative
+   From the computations, due to that a base classifier is first      performance with DAELM-S which maybe a better choice
+    trained in DAELM-T and more labeled target data need,     when only a small number of labeled samples in target
+  DAELM-S maybe a better choice in realistic applications.       domain are available.
+  From the experimental results in experimental Setting 1, the     Throughout the paper, the proposed DAELM framework is
+proposed methods outperform  all  other methods  in  drift    to cope with sensor drift in the perspective of machine learning
+compensation. We then follow the experimental Setting 2, i.e.    in decision level, but not intuitively calibrate the single sensor
+trained on batch K-1 and tested on batch K, and report the   response because the drift rules are difficult to be captured by
+results in Table III. The performance variations of all methods   some  linear  or  nonlinear  regression  method due  to  its
+are illustrated in Fig. 7. From Table III and Fig. 7, we have the   nonlinear/chaotic dynamic behavior. This work is to construct a
+following observations:                                          learning framework with better knowledge adaptability and
+1. Manifold    regularization   based   combined   kernel    generalization capability to drift noise existing in dataset.
+   (ML-comgfk) achieves an average accuracy of 79.6% and
+   outperforms other SVM based machine learning algorithms             V. CONCLUSION AND FUTURE WORK
+   and  single  kernel  methods,  which  demonstrates  that      In this paper, the sensor drift problem in electronic nose is
+   manifold learning and combined kernel can improve the   addressed by a new knowledge adaptation based machine
+    classification accuracy, but limited capacity.                  learning approach. We have proposed a new framework,
+2. The classifier ensemble can improve the performance of the    referred to as Domain Adaptation Extreme Learning Machine
+    dataset with drift noise (an average accuracy of 80.0%).   (DAELM),  for  fast knowledge  transfer.  Specifically, two
+   However, many base classifiers should be trained using the    algorithms, called DAELM-S and DAELM-T are proposed for
+   source data for ensemble, and it has no domain adaptability    drift compensation. The former learns a robust classifier based
+   when tested on the data from target domains, which has   on the source domain by leveraging a limited number of labeled
+   been well referred in the proposed DAELM.                samples from target domain. The latter learns a classifier based
+3. The proposed DAELM methods perform much  better   on a limited number of labeled data in target domain by
+   (91.82%) than all other existing methods for different tasks   leveraging a pre-learned base classifier in source domain. From
+                                                                  the angle of machine learning, the proposed methods provide    in recognition tested on drifted data. The robustness of the
+                                                new perspectives for exploring ELM theory, and also inherit   proposed methods with domain adaptability is proved for
+                                                                  the advantages of ELM including the feature mapping with    drift compensation in E-nose.
+
+=== PDF 第 10 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+
+randomly generated input weights and bias, the analytically   multiple binary classification using “one against one” or “one
+determined  solutions,  and  good  generalization.  Another    against all” strategy and obtain the predicted label by voting
+important contribution, the key of this paper, is an effective   mechanism. It is worth noting that the training time and testing
+measure using domain adaptation and ELM framework to cope   time of proposed algorithms costs about several seconds and
+with sensor drift in E-nose. Experiment on a long term sensor   microseconds, respectively, due to the analytically determined
+drift data set collected by E-nose clearly demonstrates the    solutions intuitively without iterations in learning process.
+efficacy  of  our  proposed  framework.  Additionally,  the      In the future, we will investigate on-line domain adaptation
+proposed framework can realize the recognition directly from    for  drift compensation  in E-nose from  the viewpoint of
+the output (16) or (26) of algorithm without any cumbersome   incremental learning.  It would be of interest to explore the
+measure, which  is completely  different from SVM based   nonlinear dynamic behavior of drift by constructing on-line
+methods  that  multi-class problem should be divided  into   dynamic classifiers with knowledge adaptation.
+
+
+                         100                               100                                100
+
+                                           (%)                                                               (%)  80                                                       (%)  80
+                          50
+                                                      ELM         60                       ELM          60                       ELM                                                                                                                  Accuracy                              DAELM-S               Accuracy                              DAELM-S               Accuracy                              DAELM-S
+                                            batch 2               DAELM-T               batch 3                DAELM-T                 batch 4               DAELM-T
+                            0                                 40                                  40
+                              10    20    30    40    50         10    20    30    40    50         10    20    30    40    50
+                                      Number of labeled target data                  Number of labeled target data                  Number of labeled target data
+                         100                               100                               100
+
+                                           (%)  90                       ELM           (%)                                                              (%)
+                                                            DAELM-S      50                                50
+                          80                         DAELM-T                                ELM                                   ELM                                                                                                                   Accuracy                                                                                                                                                                      Accuracy                              DAELM-S              Accuracy                              DAELM-S
+                                           batch 5                                           batch 6                DAELM-T                batch 7               DAELM-T
+                          70                                   0                                  0
+                               10    20    30    40    50        10    20    30    40    50        10    20    30    40    50
+                                      Number of labeled target data                  Number of labeled target data                  Number of labeled target data
+                         100                               100
+                                                                                             ELM         60
+                                           (%)                                                              (%)  80                          DAELM-SDAELM-T       (%)
+
+
+                                                                                                                                   ELM                                                      ELM                                                             60                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   Accuracy 20                                                                                                                   Accuracy  50                                                                     40                                                                                                                                                  DAELM-S                                                            DAELM-S               Accuracy
+                                           batch 8                DAELM-T                batch 9                                          batch 10               DAELM-T
+                            0                                 40                                   0
+                               10    20    30    40    50        10    20    30    40    50        10    20    30    40    50
+                                      Number of labeled target data                  Number of labeled target data                  Number of labeled target data
+                    Fig. 8. Recognition accuracy under Setting 1 with respect to different size of guide set (labeled samples from target domain)
+
+
+                          100                               100                                100
+
+                                              (%)                                                              (%) 80                                                          (%) 80
+                           50
+                                                        ELM         60                        ELM         60                        ELM                                                                                                                           Accuracy                                                                                                                                                                                                                                                                                                       Accuracy                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      Accuracy                                                                                    2      3             DAELM-S                                         1      2             DAELM-S
+                                                            DAELM-T                                                                                                       DAELM-T                                                                                                                               3       4             DAELM-SDAELM-T
+                             0                                 40                                  40
+                                10    20    30    40    50        10    20    30    40    50        10    20    30    40    50
+                                       Number of labeled target data                  Number of labeled target data                  Number of labeled target data
+                          100                               100                                100
+
+                                              (%) 80                                                         (%)                                                              (%)
+
+
+                                                                                                                                   ELM                                                        ELM                                                                                                ELM
+                                                                                                                                                   DAELM-S                                                                                                                           Accuracy 60     4       5                      50                                 50                                                                                                        DAELM-S                Accuracy         6       7                                                             DAELM-S                  Accuracy        5        6
+                                                            DAELM-T                                    DAELM-T                                   DAELM-T
+                           40                                  0                                   0
+                                10    20    30    40    50        10    20    30    40    50        10    20    30    40    50
+                                       Number of labeled target data                  Number of labeled target data                  Number of labeled target data
+                                  100                               100                                  60
+                                              (%) 80                                                         (%) 80                                                          (%) 40
+
+
+                                                        ELM                                                                                              ELM                                                                                                                                   ELM                                                               60                                                                                                  20                                                                                                                           Accuracy 6040                                                             DAELM-S                  Accuracy                                                                                                         DAELM-S             Accuracy                                                                                                                                                   DAELM-S                                        7       8                                                                                     8       9                                                                                                                                9      10
+                                                            DAELM-T                                    DAELM-T                                  DAELM-T
+                                  20                                                               40                                                                                                    0                                        10      20      30      40     50                                                                 10    20    30    40    50                                                                                                   10    20    30    40    50
+                                       Number of labeled target data                  Number of labeled target data                  Number of labeled target data
+                    Fig. 9. Recognition accuracy under Setting 2 with respect to different size of guide set (labeled samples from target domain)
+
+                                                                     insightful comments.
+               ACKNOWLEDGMENT
+                                                                       REFERENCES  The authors would like to thank Dr. Alexander Vergara in
+University of California San Diego for his provided sensor drift     [1]   G.B. Huang, Q.Y. Zhu, and C.K. Siew, “Extreme learning machine:
+data in electronic nose. The authors would also like to express         Theory and applications,” Neurocomputing, vol. 70, pp. 489-501, 2006.                                                                                        [2]   G. Feng, G.B. Huang, Q. Lin, and R. Gay, “Error minimized extreme
+their sincere appreciation to the anonymous reviewers for their
+
+=== PDF 第 11 页 ===
+To appear in IEEE Transactions on Instrumentation and Measurement, 2015. DOI: 10.1109/TIM.2014.2367775
+
+
+      learning machine with growth of hidden nodes and incremental learning,”          pp. 1803-1810, June 2012.
+     IEEE Trans. Neural Netw. vol. 20, no. 8, pp. 1352-1357, 2009.             [21]  B. Tudu, A. Metla, B. Das, N. Bhattacharyya, A. Jana, D. Ghosh, and R.
+[3]   G.B. Huang, H. Zhou, X. Ding, and R. Zhang, “Extreme Learning         Bandyopadhyay, “Towards Versatile Electronic Nose Pattern Classifier
+     Machine for Regression and Multiclass Classification,” IEEE Trans.            for Black Tea Quality Evaluation: An Incremental Fuzzy Approach,”
+      Systems, Man, Cybernetics: Part B, vol. 42, no. 2, pp.513-529, 2012.           IEEE Trans. Instrum. Meas, vol. 58, no. 9, pp. 3069-3078, Sep. 2009.
+[4]   G.B. Huang, L. Chen, and C.K. Siew, “Universal approximation using    [22]  J.W. Garnder, H.W. Shin, and E.L. Hines, “An electronic nose system to
+      incremental constructive feedforward networks with random hidden          diagnose illness,” Sensors Actuat. B, Chem., vol. 70, pp. 19-24, 2000.
+      nodes,” IEEE Trans. Neural. Netw, vol. 17, no. 4, pp. 879-892, 2006.       [23]  L. Zhang,  F. Tian, C. Kadri, G.  Pei, H. Li, and L. Pan, “Gases
+[5]   Q.Y. Zhu, A.K. Qin, P.N. Suganthan, and G.B. Huang, “Evolutionary           concentration estimation using heuristics and bio-inspired optimization
+      extreme learning machine,” Pattern Recognition, vol. 38, pp. 1759-1763,         models for experimental chemical electronic nose,” Sensors Actuat. B,
+      2005.                                                                  Chem., vol. 160, no. 1, pp. 760-770, Dec. 2011.
+[6]   W. Zong, G.B. Huang, and Y. Chen, “Weighted extreme learning    [24]  L. Zhang and F. Tian, “Performance Study of Multilayer Perceptrons in a
+     machine  for  imbalance  learning,” Neurocomputing,  vol.  101,  pp.         Low-Cost Electronic,” IEEE Trans. Instrum. Meas., vol. 63, no. 7, pp.
+      229-242, 2013.                                                            1670-1679, 2014.
+[7]   Z. Bai, G.B. Huang, D. Wang, H. Wang, and M. Brandon Westover,    [25]   S. Di Carlo and M. Falasconi, “Drift Correction Methods for Gas
+      “Sparse Extreme Learning Machine for Classification,” IEEE Trans.         Chemical Sensors in  Artificial Olfaction Systems: Techniques and
+      Cybernetics, 2014.                                                            Challenges,” Advances in Chemical Sensors, pp. 305-326, 2012.
+[8]   X. Li, W. Mao, and W. Jiang, “Fast sparse approximation of extreme    [26]  A. Vergara, S. Vembu, T. Ayhan, M.A. Ryan, M.L. Homer, and R. Huerta,
+      learning machine,” Neurocomputing, vol. 128, pp. 96-103, 2014.                “Chemical gas sensor drift compensation using classifier ensembles,”
+[9]   G. Huang, S. Song, J.N.D. Gupta, and C. Wu, “Semi-Supervised and          Sensors Actuat. B, Chem., vol. 166-167, pp. 320-329, May 2012.
+      Unsupervised Extreme Learning Machines,” IEEE Trans. Cybernetics,    [27]  A.C. Romain and J. Nicolas, “Long term stability of metal oxide-based
+      2014.                                                                       gas  sensors  for  e-nose environmental  applications: An overview,”
+[10]   J. Blitzer, R. McDonald, and  F.  Pereira, “Domain adaptation with          Sensors Actuat. B, Chem., vol. 146, pp. 502-506, 2010.
+       structural correspondence learning,” Proc. Conf. Emp. Methods Natural    [28]  L. Zhang, F. Tian, S. Liu, L. Dang, X. Peng, and X. Yin, “Chaotic time
+      Lang. Process., Jul. 2006, pp. 120-128.                                               series prediction of E-nose sensor  drift in embedded phase space,”
+[11]   J. Yang, R. Yan, and A.G. Hauptmann, “Cross-domain video concept          Sensors Actuat. B, Chem., vol. 182, pp. 71-79, June 2013.
+      detection using adaptive SVMs,” Proc. Int. Conf. Multimedia, Sep. 2007,    [29]  D. Arul Pon Daniel, K. Thangavel, R. Manavalan, and R. Subash
+      pp. 188-197.                                                           Chandra Boss, “ELM-Based Ensemble Classifier for Gas Sensor Array
+[12]   S.J. Pan, I.W. Tsang, J.T. Kwok, and Q. Yang, “Domain adaptation via            Drift  Dataset,  Computational  Intelligence,  Cyber  Security  and
+       transfer component analysis,” IEEE Trans. Neural Netw., vol. 22, no. 2,          Computational Models,” Advances in Intelligent Systems and Computing,
+      pp. 199-210, Feb. 2011.                                                               vol. 246, pp. 89-96, 2014.
+[13]  L. Duan, I.W. Tsang, D. Xu, and T.S. Chua, “Domain adaptation from    [30]   I.R. Lujan, J. Fonollosa, A. Vergara, M. Homer, and R. Huerta, “On the
+      multiple sources via auxiliary classifiers,” Proc. Int. Conf. Mach. Learn.,           calibration of sensor arrays for pattern recognition using the minimal
+      Jun. 2009, pp. 289-296.                                               number of experiments,” Chemometrics Intell. Lab. Syst., vol. 130, pp.
+[14]  L. Duan, D. Xu, and I.W. Tsang, “Domain Adaptation from Multiple          123-134, Jan. 2014.
+      Sources: Domain-Dependent Regularization Approach,” IEEE Trans.    [31]  http://archive.ics.uci.edu/ml/datasets/Gas+Sensor+Array+Drift+Dataset
+      Neur. Netw. Learn. Syst., vol. 23, no. 3, pp. 504-518, Mar. 2012.                  +at+Different+Concentrations.
+[15]  R. Gopalan, R. Li, and R. Chellappa, “Domain adaptation for object    [32]  J.W. Gardner and  P.N.  Bartlett, “Electronic Noses:  Principles and
+       recognition: An  unsupervised  approach,”  Proc. ICCV,  2011,  pp.           Applications,” Oxford University Press, Oxford, 1999.
+      999-1006.                                                                [33]  R. Gutierrez-Osuna, “Pattern analysis for machine olfaction: a review,”
+[16]  Q. Liu, X. Li, M. Ye, S. Sam Ge, and X. Du, “Drift Compensation for        IEEE Sens. J., vol. 2, no. 3, pp. 189-202, 2002.
+      Electronic Nose by Semi-Supervised Domain Adaptation,” IEEE Sens.    [34]  M. Holmberg, F.A.M. Davide, C. Di Natale, A.D. Amico, F. Winquist,
+        J., vol. 14, no. 3, pp. 657-665, Mar. 2014.                                   and I. Lundström, “Drift counteraction in odour recognition applications:
+[17]  M. Belkin, P. Niyogi, and V. Sindhwani, “Manifold regularization: A           lifelong calibration method,” Sensors Actuat. B, Chem., vol. 42, pp.
+      geometric framework for learning from labeled and unlabeled examples,”         185-194, 1997.
+        J. Mach. Learn. Res., vol. 7, pp. 2399-2434, Nov. 2006.                    [35]   T. Artursson, T. Eklov, I. Lundstrom, P. Martensson, M. Sjostrom, and M.
+[18]  L. Zhang and F.C. Tian, “A new kernel discriminant analysis framework         Holmberg, “Drift correction for gas sensors using multivariate methods,”
+       for electronic nose recognition,” Analytica Chimica Acta, vol. 816, pp.             J. Chemometrics, vol. 14, no. 5-6, pp. 711-723, Dec. 2000.
+      8-17, Mar. 2014.                                                          [36]   S. Di Carlo, M. Falasconi, E. Sanchez, A. Scionti, G. Squillero, and A.
+[19]  L. Zhang, F. Tian, H. Nie, L. Dang, G. Li, Q. Ye, and C. Kadri,          Tonda, “Increasing pattern recognition accuracy for chemical sensing by
+       “Classification of multiple indoor air contaminants by an electronic nose           evolutionary based drift compensation,” Pattern Recognition Letters, vol,
+     and a hybrid support vector machine,” Sensors Actuat. B, Chem., vol.           32, no. 13, pp. 1594-1603, 2011.
+      174, pp. 114-125, 2012.                                                   [37]  B. Gong, Y. Shi, F. Sha, and K. Grauman, “Geodesic flow kernel for
+[20]  K. Brudzewski, S. Osowski, and A. Dwulit, “Recognition of coffee using          unsupervised domain adaptation,” Proc. CVPR, pp. 2066-2073, 2012.
+       differential electronic nose,” IEEE Trans. Instrum. Meas., vol. 61, no. 6,

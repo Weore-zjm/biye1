@@ -1,0 +1,730 @@
+
+
+=== PDF 第 1 页 ===
+    sensors
+
+
+
+Article
+Electronic Nose Drift Suppression Based on Smooth Conditional
+Domain Adversarial Networks
+
+Huichao Zhu, Yu Wu, Ge Yang, Ruijie Song, Jun Yu and Jianwei Zhang *
+
+
+
+                                  School of Control Science and Engineering, Dalian University of Technology, Dalian 116000, China;
+                                 zhuhuichao@dlut.edu.cn (H.Z.); wyrose@mail.dlut.edu.cn (Y.W.); g32109306@mail.dlut.edu.cn (G.Y.);
+                                    songruijie@mail.dlut.edu.cn (R.S.); junyu@dlut.edu.cn (J.Y.)
+                                     *  Correspondence: jwzhang@dlut.edu.cn; Tel.: +86-186-4110-8910
+
+
+                                Abstract: Anti-drift is a new and serious challenge in the field related to gas sensors. Gas sensor
+                                     drift causes the probability distribution of the measured data to be inconsistent with the probability
+                                 distribution of the calibrated data, which leads to the failure of the original classification algorithm.
+                                In order to make the probability distributions of the drifted data and the regular data consistent, we
+                              introduce the Conditional Adversarial Domain Adaptation Network (CDAN)+ Sharpness Aware
+                             Minimization (SAM) optimizer—a state-of-the-art deep transfer learning method.The core approach
+                                involves the construction of feature extractors and domain discriminators designed to extract shared
+                                 features from both drift and clean data. These extracted features are subsequently input into a
+                                       classifier, thereby amplifying the overall model’s generalization capabilities. The method boasts
+                                three key advantages: (1) Implementation of semi-supervised learning, thereby negating the neces-
+                                    sity for labels on drift data. (2) Unlike conventional deep transfer learning methods such as the
+                              Domain-adversarial Neural Network (DANN) and Wasserstein Domain-adversarial Neural Network
+                      (WDANN), it accommodates inter-class correlations. (3) It exhibits enhanced ease of training and
+                            convergence compared to traditional deep transfer learning networks. Through rigorous experi-
+                             mentation on two publicly available datasets, we substantiate the efficiency and effectiveness of our
+                            proposed anti-drift methodology when juxtaposed with state-of-the-art techniques.
+
+
+                           Keywords: anti-drift; electronic nose; transfer learning; deep learning
+
+Citation: Zhu, H.; Wu, Y.; Yang, G.;
+
+Song, R.; Yu, J.; Zhang, J. Electronic
+
+Nose Drift Suppression Based on
+Smooth Conditional Domain           1. Introduction
+Adversarial Networks. Sensors 2024,       Gas sensors play a vital role across diverse industrial sectors, including environmental
+24, 1319. https://doi.org/10.3390/     surveillance [1–3], medical diagnostics [4–6], food analytics [7,8], and explosive detec-
+s24041319                       tion [9,10]. Over the past two decades, significant strides have been made in gas sensor
+Academic Editor: James Covington    technology to meet the practical demands of various applications. For instance, Fort and
+                            colleagues proposed three measurement methodologies to effectively differentiate gas
+Received: 15 January 2024          mixtures [11], enabling a more precise categorization of wines. This empowers industries
+Revised: 31 January 2024            to ensure the quality and authenticity of their products. Bhattacharyya et al. introduced a
+Accepted: 12 February 2024         computational framework integrating a cost-effective interface and a wide-range, low-value
+Published: 18 February 2024
+                                 resistive sensor [12,13]. This architecture can assess the quality of unidentified tea samples,
+                          providing an economical and efficient solution for the tea industry. In another notable
+                         development, Brezmes et al. designed a sensor system specifically for measuring fruit
+Copyright: © 2024 by the authors.   ripeness, tailored to application-specific requirements [14]. This system enables a precise
+Licensee MDPI, Basel, Switzerland.  and timely evaluation of fruit maturity, assisting in the optimization of harvesting and
+This article is an open access article   storage operations. In summary, advancements in gas sensor technology have significantly
+distributed under  the  terms and   improved the capability to detect and analyze gases across various industries. These inno-
+conditions of the Creative Commons   vations have led to more accurate and reliable outcomes, ultimately enhancing productivity
+Attribution (CC BY) license (https://  and safety in these sectors. However, since the measurement strategy of gas sensors is to
+creativecommons.org/licenses/by/    detect the change in resistance and voltage of the gas-sensitive material when it is exposed
+4.0/).                          to the gas to be measured, the sensor sensitivity can be affected by various aspects such as
+
+
+
+
+
+Sensors 2024, 24, 1319. https://doi.org/10.3390/s24041319                                          https://www.mdpi.com/journal/sensors
+
+=== PDF 第 2 页 ===
+Sensors 2024, 24, 1319                                                                                                           2 of 14
+
+
+
+                            temperature, humidity, pressure, self-aging, and poisoning. Changes in sensor sensitivity
+                          can lead to fluctuations in sensor response when the electronic nose is exposed to the same
+                           gas at different times, called sensor drift [15]. This paper focuses on the drift compensation
+                              of gas sensors.
+                                 In order to tackle this dilemma, researchers have approached it from three different
+                             perspectives. The first approach involves developing gas-sensitive materials that exhibit
+                          both high performance and high stability. However, this necessitates breakthroughs in
+                            multiple disciplines like physics, chemistry, and materials science, and can be quite costly.
+                        Another approach involves enhancing the stability of the gas sensor by modifying its
+                           operating mode, such as periodically adjusting the heating voltage. Nevertheless, these
+                       two strategies mainly address short-term drift phenomena and have limited impact on
+                           long-term drift issues.
+                             To combat long-term drift problems, many researchers have focused on modifying the
+                             signal-processing algorithms used in gas sensors. These algorithms are typically classified
+                               into three groups: data-level, feature-level, and classifier-level drift compensation methods.
+
+                                   1.    Data-level approaches: Artursson et al. introduced techniques such as Principal Com-
+                              ponent Analysis (PCA) and Partial Least Squares for drift suppression [16]. Padilla et
+                                             al. presented an OSC-based drift correction strategy for gas sensor arrays [17]. Natale
+                                      et al. addressed drift by employing Independent Component Analysis (ICA) while
+                                preserving components associated with sample characteristics [18]. Additionally, a
+                           method known as Common Principal Component Analysis (CCPCA) offers drift
+                                 reduction without requiring a distinct reference gas [19].
+                                   2.   Feature-level methods: These approaches aim to align source data (clean data) and
+                                    target data (drift data) in a shared subspace, minimizing distribution divergence be-
+                             tween them. L. Zhang proposed Domain Regularized Component Analysis (DRCA),
+                            which reduces marginal distribution divergence between clean and drift data within
+                                 the common subspace [20]. An extension of DRCA, Local Discriminant Subspace
+                                  Projection (LDSP), seeks to identify a common subspace that simultaneously re-
+                              duces local within-class variance of projected source samples and maximizes local
+                                between-class variance [21]. Another approach, named Common Subspace-Based
+                                     Drift (CSBD), minimizes distribution divergence between clean and drift data within
+                               a new subspace [22].
+                                   3.    Classifier-level techniques: The performance of a classifier significantly impacts the
+                                   resulting classification [23]. Zhang and Zhang introduced two gas drift correction
+                            methods based on Extreme Learning Machines, both of which provide low compu-
+                                    tational complexity [24]. In recent years, online drift compensation methods have
+                             been introduced to address sensor drift [25–27]. Expanding on the concept of active
+                                    learning, the method (referred to as AL-ISSMK) developed by Liu et al. [26] identifies
+                                  the most valuable samples and retrains the classifier to adapt to evolving sensor drift.
+
+                            While the adaptive correction methods mentioned above have shown promising re-
+                               sults in compensating for drift in gas sensor arrays, there remain three areas that require
+                             further enhancement: (1) Low classification accuracy persists, with most methods achiev-
+                           ing rates below 90%. (2) Many approaches rely on labeled data from drifted sensors to
+                          enhance accuracy, but obtaining these labels is costly as it involves recalibrating the sensors.
+                                 (3) Several methods necessitate an excessive number of hyperparameters, limiting their
+                                practicality for real-world applications in production and daily life.
+                             To address the previously mentioned challenges, we present the CDAN+SAM model.
+                            In this model, CDAN is devised to extract common features from both clean and drifted
+                               data. These extracted features are subsequently input into a neural network to train a more
+                            generalized and robust classifier. The SAM optimizer plays a crucial role in smoothing the
+                             training process, facilitating easier network training and convergence. The fundamental
+                              structure of the CDAN+SAM model is illustrated in Figure 1.
+
+=== PDF 第 3 页 ===
+Sensors 2024, 24, 1319                                                                                                           3 of 14
+
+
+
+
+
+                              Figure 1. The basic structure of the CDAN+SAM model.
+
+                           The remainder of this paper is organized as follows: The second section provides
+                        an introduction to the foundational theory of transfer learning, offering insights into the
+                              principles underlying CDAN and SAM. In the third section, we conduct a comprehensive
+                             analysis of experimental results and perform ablation experiments to further validate our
+                          approach. Finally, the fourth section summarizes the key findings and conclusions of
+                                this paper.
+
+                                   2. Theoretical Background
+                                   2.1. Transfer Learning
+
+                            The domain and task represent the foundational concepts in transfer learning. In this
+                              context, given a source domain (DS) paired with a corresponding source task (TS) and a
+                              target domain (DT) with its associated task (TT), transfer learning aims to enhance the
+                             predictive function fT() for the target by leveraging relevant information from DS and TS,
+                        where DS̸ = DT or TS̸ = TT [28].
+                                  Evidently, the target domain DT (drift data) and the source domain DS (clean data)
+                               exhibit differences in their feature distributions due to sensor drift. Consequently, a classifier
+                             trained on clean data becomes unreliable when applied to drift data. Despite both domains
+                          measuring the same gas, and thus sharing the same category space (Ys = Yt), inconsistencies
+                               arise in the marginal and conditional probability distributions between the two domains.
+                        The objective of transfer learning is to train a classifier using clean data to accurately predict
+                            the labels of drift data.
+
+                                   2.2. Conditional Adversarial Domain Adaptation Network (CADN)
+
+                           Deep transfer learning has emerged as a prominent research direction within the field
+                             of transfer learning. Researchers are increasingly focused on training domain-invariant
+                                  classifiers in deep networks to enhance the generalization capabilities of transfer learning
+                        methods across diverse data distributions. Adversarial learning has been integrated into
+                         deep networks to facilitate the learning of disentangled and transferable representations for
+                       domain adaptation. In comparison to other deep transfer methods, conditional adversarial
+                       domain adaptation considers not only the inherent correlation within the original data but
+                              also the relationships between different categories.
+                               This method is conceptualized as a minimax optimization problem involving two
+                         competing error terms: (a) Minimizing the error for classifiers generated from source
+                       domain data and source domain labels ensures improved classifier performance on the
+                            source domain data. (b) Maximizing the error generated by a domain discriminator trained
+                          with both source and target data is designed to confuse the discriminator regarding whether
+                            the data originates from the source or target domain.
+
+=== PDF 第 4 页 ===
+Sensors 2024, 24, 1319                                                                                                           4 of 14
+
+
+
+                                                             1  ns
+                                                  EC =  ∑ L(C(fsi ), ysi )
+                                                                     ns i=1
+                                                                                                                                     (1)                                                                              ns                            nt
+                                          ED,C = −1 ∑ log[D(fsi, csi )] −1 ∑ log h 1 −D  ftj, ctj  i
+                                                         ns i=1                 nt j=1
+
+                            The optimization objective poses an extreme value optimization problem for training
+                            the feature extraction model G, aiming to minimize empirical risk on the source domain
+                           data and reduce classification errors on the same data. Simultaneously, the trained feature
+                              extraction model G is required to maximize the loss incurred by the domain discriminator
+                          model. In the training of the discriminator D, it is crucial for D to create confusion, making
+                                          it challenging to determine whether the samples are from the source domain dataset or
+                            the target domain dataset. The entropy of the domain discrimination model serves as a
+                             quantitative measure of the sample migration performance.
+
+                                                  min EC −λED,C
+                                                           C
+                                                                                                                                     (2)
+                                                  min ED,C
+                                                   D
+
+                                 Additionally, conditional entropy is employed as a metric for migrability, and the
+                           entropy of the sample prediction vector is utilized as the migration weight for the input of
+                            the domain discriminant model. Conditional adversarial domain adaptation asserts that
+                             the migration performance of a sample is reflected in its category confidence, with samples
+                             exhibiting higher category confidence (more clearly labeled) demonstrating superior mi-
+                             gration performance. The entropy of the domain discrimination result is also incorporated
+                            as a weight for the classification loss originating from the source domain samples.
+
+                                                             1  ns
+                                                  EC =  ∑ L(C(fsi ), ysi )
+                                                                     ns i=1
+                                                                                                                                     (3)                                                                         ns                                  nt
+                                       ED,C = −1 ∑ e−H(csj) log[Dhsi )] −1 ∑ e−H(ctj) log[1 −D(htj)]
+                                                     ns i=1                      nt j=1
+
+                            At this juncture, we have formulated the objective function for transfer weight-based
+                             conditional adversarial domain adaptation, which shares a similar structure with the gen-
+                              erative adversarial model. Notably, there are two distinctive features: (1) The predicted
+                            category vectors are initially applied to enhance the performance of the domain discrimina-
+                                tive model. (2) The predicted category vector serves as a metric for sample mobility at the
+                           input of the domain discrimination model.
+
+                                  ns                                                              ns                                                                                                       nt                     1                                                                                   h                                                             e−H  ct              min                                                                                                                                                                                                                            j  log           ∑                          L(C(xsi ), ysi ) −λ ∑                                                e−H(csi) log[D(hsi )] −λ ∑                                                                               1 −D htj  i
+                 C  ns i=1                ns i=1                       nt j=1
+                                                                                                                                     (4)
+                                   ns                     1                                                                                                  ctj             max           ∑                            e−H(csi) log[D(hsi )] + 1 ∑nt e−H                                                                log[1 −D(htj)]
+               D  ns i=1                       nt j=1
+
+                       Among various factors, λ represents the trade-off hyperparameter balancing the source
+                       domain classification loss and domain discrimination loss. The joint variable h = (c, f )
+                              integrates the feature vector f and the category prediction vector c for a specific domain,
+                      commonly achieved through a multilinear operation denoted as h =  f ⊗c. The struc-
+                              tural disparity between the conditional adversarial domain adaptation network and the
+                               traditional domain adversarial network is illustrated in Figure 2. In the traditional domain
+                             adversarial network, the feature is directly fed into the domain discriminator, whereas
+                            the conditional adversarial network inputs a cross product of the prediction vector and
+                            the feature vector into the domain discriminator. The entropy of the prediction vector
+
+=== PDF 第 5 页 ===
+Sensors 2024, 24, 1319                                                                                                           5 of 14
+
+
+
+                            (depicted by the dashed line) is also utilized as a weight for adversarial loss, emphasizing
+                            the portions more likely to undergo migration.
+
+                                   2.3. Smoothness in Domain Adversarial Training
+
+                                  Recently, numerous studies have explored the implications of integrating formula-
+                              tions that enhance smoothness into the domain adversarial training framework. This
+                        methodology incorporates a dual objective, comprising the primary task’s loss (such as
+                                classification or regression) and adversarial components. Researchers have observed that
+                               striving for convergence towards a smooth minimum with respect to the task loss stabilizes
+                            the adversarial training process, leading to enhanced performance in the target domain.
+                            Conversely, their analysis suggests that pursuing convergence towards smooth minima in
+                             adversarial loss may result in suboptimal generalization in the target domain.
+                                 Building on these insights, we introduce the Sharpness Aware Minimization (SAM) op-
+                                timizer, a methodology designed to effectively boost the performance of domain adversarial
+                       methods in the context of electronic nose system compensation tasks. The fundamental
+                            idea behind SAM is to identify a smoother minimum (i.e., low loss in the ϵ neighborhood
+                              of θ) by utilizing the following formally defined objective:
+
+                                                min max Lobj(θ + ϵ)                                    (5)
+                                                                                      θ  ∥ϵ∥≤ρ
+
+
+
+
+
+                             Figure 2.  (a) The structure of the traditional domain adversarial loss.  (b) The structure of the
+                                conditional adversarial loss.
+
+                               Here, Lobj represents the objective function to be minimized, and ρ ≥0 is a hy-
+                          perparameter that sets the maximum norm for ϵ. Given the inherent difficulty in ob-
+                             taining the exact solution for the inner maximization, SAM maximizes the first-order
+                          approximation instead:
+
+                                                                    ˆϵ(θ) ≈arg max Lobj(θ) + ϵT∇θLobj(θ)
+                                                                ∥ϵ∥≤ρ                                                     (6)
+                                   = ρ∇θLobj(θ)/ ∇θLobj(θ)
+                                                                                                           2
+
+=== PDF 第 6 页 ===
+Sensors 2024, 24, 1319                                                                                                           6 of 14
+
+
+                           The term ˆϵ(θ) is incorporated into the weights θ. The gradient update for θ is sub-
+                           sequently computed as ∇θLobj(θ) θ+ˆϵ(θ). The outlined procedure can be regarded as a
+                            universal smoothness-enhancing formulation applicable to any Lobj. Now, we similarly
+                            introduce the concept of sharpness-aware source risk to identify a smooth minimum:
+
+                                    max RlS(hθ+ϵ) = max Ex∼PS[l(hθ+ϵ(x), f (x))]                      (7)
+                                                   ∥ϵ∥≤ρ             ∥ϵ∥≤ρ
+
+                      We articulate the optimization objective of the proposed Smooth Domain Adversarial
+                            Training as follows:
+
+                                       min max max Ex∼PS[l(hθ+ϵ(x), y(x))] + dΦS,T                       (8)
+                                                                       θ   Φ  ∥ϵ∥≤ρ
+
+                            The first term represents the sharpness-aware risk, while the second term corresponds
+                              to the discrepancy term, which, notably, lacks smoothness in our approach.The flowchart
+                              of the CDAN+SAM implementation is shown in Figure 3.
+
+
+
+
+
+                              Figure 3. The flowchart of the CDAN+SAM.
+
+                                   3. Result and Discussion
+
+                            To assess the efficacy of CDAN+SAM, we conducted a comparative analysis with
+                            various deep transfer learning methods using two publicly available sensor drift datasets
+                             as benchmarks. Resnet served as the feature extraction network in this model. The experi-
+                         mental configurations are delineated in the subsequent subsections. The computational
+                         environment utilized Pycharm, and the hardware specifications are as follows: Windows
+                           10 operating system, Intel Core i7-10300H CPU @ 3.40 GHz, 32.0 GB RAM, GTX 3080 GPU,
+                       and a 2 TB SSD.
+
+                                   3.1. Experiment on Sensor Drift Dataset A
+
+                                Dataset A used in Experiment 1 is from UCSD [23], and the dataset measures 6 types
+                               of gases, using 16 gas sensors (TGS2600, TGS2602, TGS2610, and TGS2620; 4 of each sensor).
+                        The dataset has 8 dimensional features per sample, including 2 rising edge features, 3 falling
+                        edge features, and 3 smooth states, and contains a total of 13,910 samples divided into
+
+=== PDF 第 7 页 ===
+Sensors 2024, 24, 1319                                                                                                           7 of 14
+
+
+
+                           10 batches. The data were recorded from January 2008 to the end of February 2011, spanning
+                           3 years, where Table 1 shows the details of the dataset and the scatter plot in Figure 4 shows
+                             the principal component analysis(PCA) of the dataset. We take Batch 1 as the source domain
+                              for model training and test on Batch K, K = 2, ..., 10 (target domains). The classification
+                           accuracy on Batch K is reported.
+
+
+
+
+
+                              Figure 4. PCA scatter diagram of Dataset A.
+
+=== PDF 第 8 页 ===
+Sensors 2024, 24, 1319                                                                                                           8 of 14
+
+
+
+                             Table 1. Benchmark sensor drift dataset from UCSD.
+
+                               Batch   Month  C2H5OH  C2H4    NH3   CH3CHO  C3H6O   C7H8      Total
+
+                                 1          1, 2       83        30        70        98        90        74       445
+                                 2       3–10      100       109       532       334       164        5       1244
+                                 3       11–13      216       240       275       490       365        0       1586
+                                 4        14, 15      12        30        12        43        64        0        161
+                                 5        16        20        46        63        40        28        0        197
+                                 6       17–20      110       29       606       574       514       467      2300
+                                 7        21       260       744       630       662       649       568      3613
+                                 8        22, 23      40        33       143        30        30        18       294
+                                 9        24, 30      100       75        78        55        61       101       470
+                                 10        36       600       600       600       600       600       600      3600
+
+
+                                 In order to verify the effectiveness of the algorithms, 14 methods of 3 types, namely,
+                                 drift compensation methods, traditional transfer learning methods, and deep transfer
+                            learning methods, are selected for comparison in this paper, of which SVM-rbf, OSC, CC-
+                       PCA, GLSW [29], DS [30], and DRCA belong to the drift compensation methods, and these
+                            types of methods are capable of identifying and calibrating drift components, and geodesic
+                           flow kernel (GFK) [31], TCA [32] and JDA [33] belong to the traditional migration learning
+                          methods, which can change the probability distribution of the data in order to improve the
+                            recognition algorithm accuracy. Deep Transfer Learning Methods: Within this category
+                            are DANN [34], WDANN [35], and MADA [36]. These methods represent mainstream
+                         approaches for deep domain adaptation. Experiments were conducted on sensor drift
+                            Dataset A, and the recognition results for different methods under the experimental setting
+                            are presented in Table 2 and Figure 5.  It is observed that the proposed CDAN+SAM
+                            achieves the best classification performance. The average classification accuracy is 90.32%,
+                        which is 7.27% higher than the second-best learning method.
+
+
+
+
+
+                              Figure 5. Histogram of the recognition effects of some of the algorithms in Dataset A.
+
+                               Furthermore, for each batch, the best parameters for which the proposed method
+                            achieves the highest accuracy are provided in Table 3. The feature extraction network is the
+                           Resnet18 network. Since the features of Dataset A are 128 dimensional, a deeper network
+                                     is needed to extract the features.
+
+=== PDF 第 9 页 ===
+Sensors 2024, 24, 1319                                                                                                           9 of 14
+
+
+
+                             Table 2. Recognition accuracy (%) under Dataset A.
+
+
+    Method         1–2          1–3          1–4          1–5           1–6          1–7          1–8          1–9          1–10       Average
+
+   PCASVM         82.40          84.80          80.12          75.13          73.57          56.16          48.64          67.45          49.14          68.60
+    SVM-rbf         74.36          61.03          50.93          18.27          28.26          28.81          20.07          34.26          34.47          38.94
+   SVM-gfk         72.75          70.08          60.75          75.08          73.82          54.53          55.44          69.62          41.78          63.76
+   TCASVM         78.45          79.31          63.35          70.05          71.00          50.48          45.23          68.72          36.88          62.61
+   JDASVM         80.54          81.02          68.94          73.60          93.13          66.95          29.25          46.17          54.02          65.59
+   DRCA          89.15          92.69          87.58          95.94          86.52          60.25          62.24          72.34          52.00          77.63
+    OSC           88.10          66.71          54.66          53.81          65.13          63.71          36.05          40.21          40.08          56.50
+    GFK           25.00          63.81          37.90          37.06          47.00          31.97           5.44          28.51          27.81          33.83
+   GLSW          78.38          69.36          80.75          74.62          69.43          44.28          48.64          67.87          46.58          64.43
+     DS            69.37          46.28          41.61          58.88          48.83          32.83          23.47          72.55          29.03          46.98
+ DANN+SAM       87.33          89.14          86.12          84.91          89.53          80.92          70.33          71.87          66.89          80.78
+   MADA          94.03          95.55          90.15          85.76          90.79          79.33          63.45          66.37          63.58          81.01
+   TWDDA         90.59          97.79          83.23          77.66          97.87          80.98          65.98          68.51          66.33          80.99
+  WDAAN         93.62          96.44          90.37          90.79          95.41          81.53          64.40          69.27          65.55          83.05
+ CDAN+SAM       95.10          96.21          88.81          98.48          95.86          85.99          79.59          97.87          74.97          90.32
+
+
+                             Table 3. Recognition accuracy (%) under Dataset A.
+
+
+      Hyperparameters           1–2           1–3           1–4           1–5           1–6          1–7           1–8           1–9          1–10
+
+    SAM learning rate           0.001          0.001          0.001          0.001          0.001          0.001          0.001          0.001          0.001
+  Discriminator learning rate        0.01            0.01            0.01            0.01            0.01            0.01            0.01            0.01            0.01
+       Mini-batch size             8            16            16            32            32            64            32            32            32
+
+
+                                   3.2. Experiment on Sensor Drift Dataset B
+
+                           The drift displacement electronic nose dataset was collected by Zhang Lei et al. from
+                       Chongqing University [20]. The dataset was collected using an array of electronic nose
+                            sensors of the same model. Experimental measurements included ammonia, benzene,
+                          carbon monoxide, formaldehyde, nitrogen dioxide, and toluene. And four TGS series
+                          (TGS2602, TGS2620, TGS2201A, and TGS2201B) air sensors were used as well as temper-
+                            ature and humidity sensors (STD2230-I2 Cof Sensirion in Switzerland). The dataset has
+                           6-dimensional features for each sample, and contains a total of 1604 samples, divided into
+                           3 batches: master data, Slave data 1, and Slave data 2, where the master data was collected
+                          5 years prior to Slave 1 data and Slave 2 data. Table 4 records the detailed data of this
+                              dataset. The scatter plot in Figure 6 shows the principal component analysis(PCA) of the
+                               dataset. Notably, the distributions of the slave systems differ significantly from those of the
+                          master system.
+
+
+
+
+
+                              Figure 6. PCA scatter diagram of Dataset B.
+
+                             Table 4. Data description of the complex E-nose data.
+
+
+                                         Batch     HCHO       C6H6        C7H8       CO        NO2       NH3           Total
+
+                                         Master          126            72            66            58            38            60            420
+                                            Slave1          108           108           106            98            107            81            608
+                                            Slave2          108            87            94            95            108            84            576
+
+=== PDF 第 10 页 ===
+Sensors 2024, 24, 1319                                                                                                          10 of 14
+
+
+
+                       We used the master data as the source domain of the model and the Slave 1 and Slave 2
+                              datasets as the target domain of the model. The proposed CDAN+SAM is compared with 11
+                          popular transfer learning methods, and the classification results are presented in Table 5 and
+                           Figure 7. It is evident that CDAN+SAM consistently demonstrates optimal identification
+                             accuracy. Specifically, when compared with WDAAN, which exhibits similarity to the
+                         proposed method, CDAN+SAM improves the average recognition rates by 6.21% and
+                         13.82% for Tasks 1 and 2, respectively.
+
+
+                             Table 5. Recognition accuracy (%) under Dataset B.
+
+
+                                        Method                  Master-Slave 1               Master-Slave 2                 Average
+
+                                 PCASVM                        47.86                          39.23                          43.54
+                                 LDASVM                        42.11                          41.32                          41.71
+                                            SVM-rbf                         33.06                          27.43                          30.24
+                                          SVM-gfk                        34.21                          44.27                          39.24
+                                 TCASVM                        56.41                          58.85                          57.63
+                                   JDASVM                        51.32                          53.47                            2.39
+                                 DRCA                          57.07                          52.95                          55.01
+                              DANN+SAM                      55.23                          56.74                          55.99
+                              MADA                         50.04                          55.72                          52.88
+                              TWDDA                        59.38                          56.08                          57.73
+                             WDAAN                        61.39                          57.70                          59.54
+                               CDAN+SAM                      67.60                          71.52                          69.56
+
+
+
+
+
+                              Figure 7. Histogram of the recognition effects of some of the algorithms in Dataset B.
+
+                               Furthermore, for each batch, the best parameters leading to the highest accuracy for
+                            the proposed method are detailed in Table 6. The feature extraction network is a CNN
+                           network. Since the features of this dataset are 6-dimensional, no deeper network is needed
+                              to extract the features.
+
+                             Table 6. Parameters’ values of the CDAN+SAM under Dataset B.
+
+
+                                              Hyperparameters                       Master-Slave 1                        Master-Slave 2
+
+                                SAM learning rate                              0.001                                     0.001
+                                               Discriminator learning rate                           0.01                                       0.01
+                                                   Mini-batch size                              16                                    32
+
+=== PDF 第 11 页 ===
+Sensors 2024, 24, 1319                                                                                                          11 of 14
+
+
+
+                                   3.3. The Sensitivity of CDAN+SAM to Different Magnitudes of Drift
+
+                     CDAN+SAM achieves more than 85% accuracy for the first 7 batches of data in Dataset
+                 A and for 3 years, which indicates that the method can compensate the accuracy of short-
+                         term drift well. For the last 3 batches of data and for more than 2 years, except for Dataset
+                                  9, the accuracy of the compensation is mostly lower than 80% due to the serious drift of
+                            the dataset, but it is still higher than that of the other 12 methods. This indicates that
+                  CDAN+SAM can handle both short-term and longer-term drifts well.
+                          Compared with the Dataset A, Dataset B has a larger time span and deeper drift, so
+                            the average compensation accuracies obtained by all the methods in Dataset B are lower
+                          than those obtained by the methods in Dataset A. However, CDAN+SAM achieves the
+                              best results in both slaves, which shows that the method can deal with more complex and
+                          deeper drift scenarios.
+
+                                   3.4. Ablation Study
+
+                            To comprehensively analyze the role of the SAM component in CDAN+SAM, we
+                         conducted ablation experiments under two settings on both Dataset A and Dataset B
+                                utilizing CDAN+SAM.
+                                   Setting 1: To demonstrate the importance of CDAN in extracting features common to
+                          both source and target data, the term CDAN in CDAN+SAM was replaced with DANN.
+                   DANN, in contrast to CDAN, solely considers the distinctions between source and target
+                       domain data, overlooking the differences between various categories within the data.
+                                  Setting 2: To illustrate that the SAM optimizer contributes to smoothing the en-
+                                   tire model for improved results, the SAM optimizer in CDAN was replaced with the
+                   SGD optimizer.
+                           The results of the ablation experiments for these two settings are summarized in
+                            Tables 7 and 8. Ablation study histograms of accuracy under Dataset A and Dataset B are
+                             visualized in Figures 8 and 9.
+
+
+
+
+
+                              Figure 8. Histogram of accuracy in ablation study Dataset A.
+
+=== PDF 第 12 页 ===
+Sensors 2024, 24, 1319                                                                                                          12 of 14
+
+
+
+
+
+                              Figure 9. Histogram of accuracy in ablation study Dataset B.
+
+                           The ablation study outcomes highlight that each component plays a crucial role in
+                          enhancing the domain adaptation capability of the CDAN+SAM model. The experiments
+                        emphasize that, in deep transfer learning, consideration should be given not only to the
+                               distinctions between the source and target domain data but also to the differences among
+                           various categories within the data. Furthermore, the SAM optimizer proves effective in
+                         smoothing the adversarial model, leading to superior results.
+
+
+                             Table 7. Ablation study Accuracy (%) Under dataset A.
+
+
+    Method         1–2          1–3          1–4          1–5           1–6          1–7          1–8          1–9          1–10       Average
+
+ DANN+SAM       87.33          89.14          86.12          84.91          89.53          80.92          70.33          71.87          66.89          80.78
+   CDAN          90.95          90.54          79.68          92.89          94.48          93.02          72.63          94.25          70.41          86.53
+ CDAN+SAM       95.10          96.21          88.81          98.48          95.86          85.99          79.59          97.87          74.97          90.32
+
+
+                             Table 8. Ablation study accuracy (%) under Dataset B.
+
+
+                                        Method                  Master-Slave 1               Master-Slave 2                 Average
+
+                              DANN+SAM                      55.23                          56.74                          55.99
+                               CDAN                         52.79                          53.35                          53.07
+                               CDAN+SAM                      67.60                          71.52                          69.56
+
+
+                                   4. Conclusions
+
+                               This paper presents a novel framework CDAN+SAM for gas sensor drift compen-
+                               sation. Traditional machine learning approaches face challenges in solving the sensor
+                                 drift problem, which is mainly attributed to the aging of gas-sensitive materials leading
+                              to inconsistencies in the probability distributions of calibration and measurement data. In
+                                this case, the proposed CDAN+SAM framework excels in capturing the common features
+                              of the drifted and raw data, as the model considers not only the relationship between the
+                              drifted and clean data, but also the relationship between the data of different species of
+                              gases. The SAM optimizer used in CDAN+SAM mitigates the challenges associated with
+                             the traditional deep migration learning, such as the training difficulty and the convergence
+                          problems. Experimental results demonstrate the superior performance of CDAN+SAM,
+
+=== PDF 第 13 页 ===
+Sensors 2024, 24, 1319                                                                                                            13 of 14
+
+
+
+                       which outperforms most of the existing methods in long-term and short-term drift sce-
+                            narios by improving the accuracy by 7.27% and 10.02%, respectively. We plan to use the
+                  CDAN+SAM method in real life in the future, which should use different feature extraction
+                         networks when dealing with different drifting datasets, e.g., for datasets with temporal
+                               features, the LSTM network can be used; for complex and huge datasets, the Transformer
+                         network can be used. The use of different networks will inevitably lead to a huge overhead
+                             of computational resources, so we suggest that the sensors should be deployed with 5G
+                         network data transmission devices, and cloud computing can be used to solve the problem
+                              of insufficient computational resources.
+
+
+                           Author Contributions: Methodology, Y.W.; Software, Y.W.; Formal analysis, G.Y. and R.S.; Resources,
+                                H.Z.; Project administration, J.Z.; Funding acquisition, H.Z., J.Y. and J.Z. All authors have read and
+                             agreed to the published version of the manuscript.
+
+                            Funding: This research received no external funding.
+
+                                 Institutional Review Board Statement: Not applicable.
+
+                           Informed Consent Statement: Not applicable.
+
+                           Data Availability Statement: Data are contained within the article.
+
+                                Conflicts of Interest: The authors declare no conflict of interest.
+
+References
+
+1.    Capelli, L.; Sironi, S.; Del Rosso, R. Electronic Noses for Environmental Monitoring Applications. Sensors 2014, 14, 19979–20007.
+     [CrossRef] [PubMed]
+2.    Hossein-Babaei, F.; Ghafarinia, V. Compensation for the drift-like terms caused by environmental fluctuations in the responses of
+     chemoresistive gas sensors. Sens. Actuators Chem. 2010, 143, 641–648. [CrossRef]
+3.    Tian, L.; Yong, H.; Huang, J.Y.; Zhang, S.Q. Gas sensors based on membrane diffusion for environmental monitoring. Sens.
+     Actuators B 2017, 243, 566–578.
+4.   Damico, A.; Dinatale, C.; Paolesse, R.; Macagnano, A.; Martinelli, E.; Pennazza, G.; Santonico, M.; Bernabei, M.; Roscioni, C.;
+     Galluccio, G.; et al. Olfactory systems for medical applications. Sens. Actuators B Chem. 2008, 130, 458–465. [CrossRef]
+5.   Lu, B.; Fu, L.; Nie, B.; Peng, Z.; Liu, H. A Novel Framework with High Diagnostic Sensitivity for Lung Cancer Detection by
+      Electronic Nose. Sensors 2019, 19, 5333. [CrossRef]
+6.    Yan, J.; Tian, F.; He, Q.; Shen, Y.; Xu, S.; Feng, J.; Chaibou, K. Feature extraction from sensor data for detection of wound pathogen
+     based on electronic nose. Sens. Mater. 2012, 24, 57–73.
+7.   Dutta, R.; Hines, E.; Gardner, J.; Kashwan, K.; Bhuyan, M. Tea quality prediction using a tin oxide-based electronic nose: An
+       artificial intelligence approach. Sens. Actuators B Chem. 2003, 94, 228–237. [CrossRef]
+8.    Jiang, H.; Xu, W.; Chen, Q. Evaluating aroma quality of black tea by an olfactory visualization system: Selection of feature sensor
+     using particle swarm optimization. Food Res. Int. 2019, 126, 108605. [CrossRef]
+9.    Horsfall, L.A.; Pugh, D.C.; Blackman, C.S.; Parkin, I.P. An array of WO3 and CTO heterojunction semiconducting metal oxide gas
+     sensors used as a tool for explosive detection. J. Mater. Chem. A 2016, 5, 2172–2179. [CrossRef]
+10.  Gradišek, A.; van Midden, M.; Koterle, M.; Prezelj, V.; Strle, D.; Štefane, B.; Brodnik, H.; Trifkoviˇc, M.; Kvasi´c, I.; Zupaniˇc, E.; et al.
+     Improving the Chemical Selectivity of an Electronic Nose to TNT, DNT and RDX Using Machine Learning. Sensors 2019, 19, 5207.
+     [CrossRef]
+11.   Fort, A.; Machetti, N.; Rocchi, S.; Santos, M.S.; Tondi, L.; Ulivieri, N.; Vignoli, V.; Sberveglieri, G. Tin oxide gas sensing:
+     Comparison among different measurement techniques for gas mixture classification. IEEE Trans. Instrum. Meas. 2003, 52, 921–926.
+     [CrossRef]
+12.  Flammini, A.; Marioli, D.; Taroni, A. A low-cost interface to high-value resistive sensors varying over a wide range. IEEE Trans.
+     Instrum. Meas. 2004, 53, 1052–1056. [CrossRef]
+13.  Bhattacharyya, N.; Bandyopadhyay, R.; Bhuyan, M.; Tudu, B.; Ghosh, D.; Jana, A. Electronic nose for black tea classification and
+      correlation ofmeasurements with tea taster marks. IEEE Trans. Instrum. 2008, 57, 1313–1321. [CrossRef]
+14.   Liu, Q.; Zhou, S.; Cheng, X.; Cheng, H.; Zhang, H. Gas Sensor Drift Compensation by an Optimal Linear Transformation. In
+     Proceedings of the 3rd International Conference on Big Data Computing and Communications (BIGCOM), Chengdu, China,
+     10–11 August 2017.
+15.  Brezmes, J.; Fructuoso, M.; Llobet, E.; Vilanova, X.; Recasens, I.; Orts, J.; Saiz, G.; Correig, X. Evaluation of an electronic nose to
+     assess fruit ripeness. IEEE Sens. J. 2005, 5, 97–108. [CrossRef]
+16.  Artursson, T.; Eklöv, T.; Lundström, I.; Mårtensson, P.; Sjöström, M.; Holmberg, M. Drift correction for gas sensors using
+     multivariate methods. J. Chemom. 2000, 14, 711–723. [CrossRef]
+
+=== PDF 第 14 页 ===
+Sensors 2024, 24, 1319                                                                                                          14 of 14
+
+
+
+17.   Padilla, M.; Perera, A.; Montoliu, I.; Chaudry, A.; Persaud, K.; Marco, S. Drift compensation of gas sensor array data by Orthogonal
+     Signal Correction. Chemom. Intell. Lab. Syst. 2010, 100, 28–35. [CrossRef]
+18.   Cai, X.; Wang, X.; Huang, Z.; Wang, F. Performance Analysis of ICA in Sensor Array. Sensors 2016, 16, 637. [CrossRef]
+19.  Ziyatdinov, A.; Marco, S.; Chaudry, A.; Persaud, K.; Caminal, P.; Perera, A. Drift compensation of gas sensor array data by
+    common principal component analysis. Sens. Actuators B Chem. 2010, 146, 460–465. [CrossRef]
+20.  Zhang, L.; Liu, Y.; He, Z.W.; Liu, J.; Deng, P.L.; Zhou, X.C. Anti-Drift in E-Nose: A Subspace Projection Approach with Drift
+     Reduction. Sens. Actuators B Chem. 2017, 253, 407–417. [CrossRef]
+21.   Yi, Z.; Shang, W.; Xu, T.; Guo, S.; Wu, X. Local Discriminant Subspace Learning for Gas Sensor Drift Problem. IEEE Trans. Syst.
+    Man. Cybern. Syst. 2020, 52, 247–259. [CrossRef]
+22.   Se, H.; Song, K.; Liu, H.; Zhang, W.; Wang, X.; Liu, J. A dual drift compensation framework based on subspace learning and
+     cross-domain adaptive extreme learning machine for gas sensors. Knowl. Syst. 2023, 259. [CrossRef]
+23.   Vergara, A.; Vembu, S.; Ayhan, T.; Ryan, M.A.; Homer, M.L.; Huerta, R. Chemical gas sensor drift compensation using classifier
+     ensembles. Sens. Actuators B Chem. 2012, 166–167, 320–329. [CrossRef]
+24.  Zhang, L.; Zhang, D. Domain Adaptation Extreme Learning Machines for Drift Compensation in E-Nose Systems. IEEE Trans.
+     Instrum. Meas. 2014, 64, 1790–1801. [CrossRef]
+25.   Liu, T.; Li, D.; Chen, Y.; Wu, M.; Yang, T.; Cao, J. Online Drift Compensation by Adaptive Active Learning on Mixed Kernel for
+      Electronic Noses. Sens. Actuators B Chem. 2020, 316, 128065. [CrossRef]
+26.   Liu, T.; Li, D.; Chen, J.; Chen, Y.; Yang, T.; Cao, J. Gas-Sensor Drift Counteraction with Adaptive Active Learning for an Electronic
+     Nose. Sensors 2018, 18, 4028. [CrossRef]
+27.  Cao, J.; Liu, T.; Chen, J.; Yang, T.; Zhu, X.; Wang, H. Drift Compensation on Massive Online Electronic-Nose Responses.
+     Chemosensors 2021, 9, 78. [CrossRef]
+28.  Zhao, S.; Yue, X.; Zhang, S.; Li, B.; Zhao, H.; Wu, B.; Krishna, R.; Gonzalez, J.E.; Sangiovanni-Vincentelli, A.L.; Seshia, S.A.; et al. A
+    Review of Single-Source Deep Unsupervised Visual Domain Adaptation. IEEE Trans. Neural Netw. Learn. Syst. 2020, 33, 473–493.
+     [CrossRef]
+29.  Fernandez, L.; Guney, S.; Gutierrez-Galvez, A.; Marco, S. Calibration transfer in temperature modulated gas sensor arrays. Sens.
+     Actuators B Chem. 2016, 231, 276–284. [CrossRef]
+30.   Fonollosa, J.; Fernández, L.; Gutiérrez, A.; Huerta, R.; Marco, S. Calibration transfer and drift counteraction in chemical sensor
+     arrays using Direct Standardization. Sens. Actuators B Chem. 2016, 236, 1044–1053. [CrossRef]
+31.  Gong, B.; Shi, Y.; Sha, F.; Grauman, K. Geodesic flow kernel for unsupervised domain adaptation. In Proceedings of the IEEE
+     Conference on Computer Vision and Pattern Recognition (CVPR), Providence, RI, USA, 16–21 June 2012; pp. 2066–2073.
+32.  Pan, S.J.; Tsang, I.W.; Kwok, J.T.; Yang, Q. Domain Adaptation via Transfer Component Analysis. IEEE Trans. Neural Netw. 2010,
+      22, 199–210. [CrossRef]
+33.  Long, M.; Wang, J.; Ding, G.; Sun, J.; Yu, P.S. Transfer feature learning with joint distribution adaptation. In Proceedings of the
+    IEEE International Conference on Computer Vision, Sydney, NSW, Australia, 1–8 December 2013; pp. 2200–2207.
+34.  Ganin, Y.; Ustinova, E.; Ajakan, H.; Germain, P.; Larochelle, H.; Laviolette, F.; Marchand, M.; Lempitsky, V. Domain-Adversarial
+     Training of Neural Networks. J. Mach. Learn. Res. 2016, 17, 2096–2030. ._10. [CrossRef]
+35.  Yang, T.; Kewei, Z.; Zhifang, L. Drift compensation algorithm based on TimeWasserstein dynamic distribution alignment. In
+     Proceedings of theIEEE/CIC International Conference on Communications in China (ICCC), Virtual Conference, 9–11 August
+     2020; IEEE: Chongqing, China; pp. 130–135.
+36.  Tzeng, E.; Hoffman, J.; Saenko, K.; Darrell, T. Adversarial Discriminative Domain Adaptation. In Proceedings of the 2017 IEEE
+     Conference on Computer Vision and Pattern Recognition (CVPR), Honolulu, HI, USA, 21–26 July 2017; pp. 2962–2971.
+
+
+Disclaimer/Publisher’s Note: The statements, opinions and data contained in all publications are solely those of the individual
+author(s) and contributor(s) and not of MDPI and/or the editor(s). MDPI and/or the editor(s) disclaim responsibility for any injury to
+people or property resulting from any ideas, methods, instructions or products referred to in the content.
