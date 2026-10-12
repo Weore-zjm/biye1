@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-10-11",
+  "downloaded": [
+    {
+      "dataset": "UCI Gas Sensor Array Drift at Different Concentrations",
+      "file": "数据集文件/uci_different_concentrations/gas_sensor_array_drift_different_concentrations.zip",
+      "bytes": 10118308,
+      "sha256": "98FE3A30981A222DD4518FBCC3DDDD45D5C0CE9B03EF6DC6FE5CF7A04CFBFF5E",
+      "archive_readable": true
+    },
+    {
+      "dataset": "UCI Gas sensor array temperature modulation",
+      "file": "数据集文件/uci_temperature_modulation/gas_sensor_array_temperature_modulation.zip",
+      "bytes": 183298753,
+      "sha256": "CB5CE4A6AF1A51B933D1979952D7845F0E9BAAC54E15A81A1E3599E8B85905D4",
+      "archive_readable": true
+    }
+  ],
+  "not_downloaded": [
+    {
+      "dataset": "Zenodo Long-Term Drift Behavior of Electronic Nose",
+      "reason": "本机无法解析zenodo.org；保留官方页面、文件名和MD5"
+    },
+    {
+      "dataset": "Zenodo Lab Calibrations of MOS Gas Sensors",
+      "reason": "本机无法解析zenodo.org；保留官方页面、文件名和MD5"
+    },
+    {
+      "dataset": "Zenodo Transfer Learning Dataset for MOS Gas Sensors",
+      "reason": "本机无法解析zenodo.org；保留官方页面、文件名和MD5"
+    },
+    {
+      "dataset": "Zenodo E-nose drift analysis dataset",
+      "reason": "本机无法解析zenodo.org；保留官方页面、文件名和MD5"
+    },
+    {
+      "dataset": "Mendeley Electronic noses synthetic database",
+      "reason": "本机无法连接Mendeley Data/API，且未获得稳定公开直链"
+    }
+  ]
+}
+

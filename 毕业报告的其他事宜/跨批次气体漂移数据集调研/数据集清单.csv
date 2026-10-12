@@ -1,0 +1,12 @@
+编号,数据集,主要域变化,任务类型,规模摘要,是否真实采集,当前状态,对现有项目适配度,推荐级别,DOI或页面
+1,UCI Gas Sensor Array Drift Dataset,10时间批次/36个月,6类分类,"13910样本;16传感器;128特征",是,项目已存在,可直接使用,P0,https://doi.org/10.24432/C5RP6W
+2,UCI Gas Sensor Array Drift at Different Concentrations,10时间批次/36个月,分类+浓度回归,"13910样本;16传感器;128特征+浓度",是,已下载并校验,只需扩展首字段解析,P0,https://doi.org/10.24432/C5MK6M
+3,Twin板间漂移数据,5块板,4类分类,"640曲线;8传感器",是,项目已存在,可直接使用,P0,本地已有
+4,Long-Term Drift Behavior of Electronic Nose,40测量日/12个月,3种分析物分类,"700时间序列;62气敏传感器+温湿度",是,官方源已核验但Zenodo网络阻断,新增长期分类基准价值最高,P0,https://doi.org/10.5281/zenodo.15681119
+5,Lab Calibrations of MOS Gas Sensors,两个生产批次+相隔一年,多气体浓度回归,"7个SGP40;两次各200种混合气",是,官方源已核验但Zenodo网络阻断,需增加DANN回归头,P1,https://doi.org/10.5281/zenodo.15423482
+6,Transfer Learning Dataset for MOS Gas Sensors,同批/异批设备,多气体浓度回归,"3个SGP40;约900种混合气",是,官方源已核验但Zenodo网络阻断,需增加DANN回归头,P1,https://doi.org/10.5281/zenodo.6821340
+7,E-nose drift analysis dataset,板间漂移+时间漂移,待读取MAT后确认,"RAR 234.5 kB",是,官方源已核验但Zenodo网络阻断,需先与Twin查重,P1,https://doi.org/10.5281/zenodo.13854443
+8,UCI Gas sensor array temperature modulation,13工作日/湿度工况,CO浓度回归,"4095000行;14传感器;17天",是,已下载并校验,可做跨日环境域扩展,P1,https://doi.org/10.24432/C5S302
+9,Electronic noses synthetic database,可控噪声与漂移强度,合成分类/压力测试,4种场景共10套数据库,否,元数据已核验但Mendeley网络阻断,只用于受控消融,P2,https://doi.org/10.17632/s7c74xw673.1
+10,UCI Gas sensor arrays in open sampling settings,6空间位置+长期采集,10类分类,"18000时间序列;72传感器;7.8GB",是,未下载因体积过大,适合跨位置而非纯时间漂移,P2,https://doi.org/10.24432/C5JP5N
+
