@@ -8,6 +8,7 @@ from models.cnn_cdan import CNNCDAN
 from models.cnn_dann import CNNDANN, GradientReversal, grl_schedule
 from models.cnn_se import CNNSE, SELayer
 from models.cnn_se_dann import CNNSEDANN
+from models.cnn_se_dann_loss import CNNSEDANNLoss
 from utils.common import build_model
 
 
@@ -99,12 +100,46 @@ def test_cnn_se_dann_output_shapes():
     assert features.shape == (5, 64)
 
 
-@pytest.mark.parametrize("model_type", ["cnn_se", "cnn_se_dann"])
+@pytest.mark.parametrize(
+    "model_type",
+    ["cnn_se", "cnn_se_dann", "cnn_se_dann_loss"],
+)
 def test_build_model_supports_se_variants(model_type):
-    """统一加载入口应能够重建两个 SE 模型。"""
+    """统一加载入口应能够重建全部 SE 模型。"""
 
     model = build_model(model_type, num_classes=4, dropout=0.3, se_reduction=8)
     assert model.backbone.se_reduction == 8
+
+
+@pytest.mark.parametrize("sensor_count,class_count", [(16, 6), (8, 4)])
+def test_cnn_se_dann_loss_output_and_condition_shapes(sensor_count, class_count):
+    """方案A模型应兼容两套数据，并构造64乘类别数的域表示。"""
+
+    model = CNNSEDANNLoss(num_classes=class_count, se_reduction=8).eval()
+    x = torch.randn(5, sensor_count, 8)
+    with torch.no_grad():
+        class_logits, domain_logits, features = model(x, return_features=True)
+        normalized = model.normalize_features(features)
+        probabilities = torch.softmax(class_logits, dim=1)
+        global_features, local_features = model.domain_features(normalized, probabilities)
+    assert class_logits.shape == (5, class_count)
+    assert domain_logits.shape == (5, 1)
+    assert features.shape == (5, 64)
+    assert global_features.shape == (5, 64 * class_count)
+    assert local_features.shape == (5, 64 * class_count)
+
+
+def test_scheme_a_domain_probabilities_stop_gradient():
+    """RCCA 域表示不得通过参考类别概率更新分类分支。"""
+
+    model = CNNSEDANNLoss(num_classes=3)
+    features = torch.randn(4, 64, requires_grad=True)
+    probability_logits = torch.randn(4, 3, requires_grad=True)
+    probabilities = torch.softmax(probability_logits, dim=1)
+    _, local_features = model.domain_features(features, probabilities)
+    local_features.sum().backward()
+    assert features.grad is not None
+    assert probability_logits.grad is None
 
 
 def test_grl_forward_and_backward():

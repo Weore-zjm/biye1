@@ -38,6 +38,7 @@ MODEL_DISPLAY_NAMES = {
     "cdan": "CNN+CDAN",
     "cnn_se": "CNN+SELayer",
     "cnn_se_dann": "CNN+SELayer+DANN",
+    "cnn_se_dann_loss": "CNN+SELayer+DANN+方案A",
 }
 
 
@@ -155,6 +156,7 @@ def plot_history(history: list[dict], output_path: str | Path) -> None:
         raise KeyError(f"训练历史缺少字段：{sorted(missing)}")
 
     epochs = [row["epoch"] for row in history]
+    monitor_label = str(history[0].get("monitor_label", "源域验证"))
     with plt.rc_context({"axes.grid": True, "grid.alpha": 0.25}):
         fig, axes = plt.subplots(1, 3, figsize=(15, 4.5), layout="constrained")
         axes[0].plot(
@@ -172,7 +174,7 @@ def plot_history(history: list[dict], output_path: str | Path) -> None:
             linestyle="--",
             marker="s",
             markevery=max(len(epochs) // 12, 1),
-            label="源域验证损失",
+            label=f"{monitor_label}损失",
         )
         axes[0].set(title="损失曲线", xlabel="训练轮次", ylabel="交叉熵/总损失")
         axes[0].legend()
@@ -183,7 +185,7 @@ def plot_history(history: list[dict], output_path: str | Path) -> None:
             color=ACCESSIBLE_COLORS[2],
             marker="^",
             markevery=max(len(epochs) // 12, 1),
-            label="源域验证 Macro-F1",
+            label=f"{monitor_label} Macro-F1",
         )
         if "domain_accuracy" in history[0]:
             axes[1].plot(
@@ -211,6 +213,104 @@ def plot_history(history: list[dict], output_path: str | Path) -> None:
         )
         axes[2].set(title="学习率衰减", xlabel="训练轮次", ylabel="学习率")
         axes[2].legend()
+        _save_figure(fig, output_path)
+
+
+def plot_scheme_a_diagnostics(history: list[dict], output_path: str | Path) -> None:
+    """绘制方案A的原始损失、加权贡献和可靠覆盖诊断图。"""
+
+    if not history:
+        raise ValueError("训练历史为空，无法绘制方案A诊断图")
+    required = {
+        "epoch",
+        "class_loss",
+        "rcca_global_loss",
+        "rcca_local_loss",
+        "rsp_source_loss",
+        "rsp_target_loss",
+        "weighted_rcca",
+        "weighted_rsp",
+        "mean_reliability",
+        "mean_coverage",
+        "eta",
+        "effective_adversarial_strength",
+    }
+    missing = required.difference(history[0])
+    if missing:
+        raise KeyError(f"方案A训练历史缺少字段：{sorted(missing)}")
+
+    epochs = [row["epoch"] for row in history]
+    mark_every = max(len(epochs) // 12, 1)
+    with plt.rc_context({"axes.grid": True, "grid.alpha": 0.25}):
+        fig, axes = plt.subplots(1, 3, figsize=(16, 4.8), layout="constrained")
+
+        raw_series = [
+            ("class_loss", "源域 CE", ACCESSIBLE_COLORS[0], "o", "-"),
+            ("rcca_global_loss", "RCCA 全局项", ACCESSIBLE_COLORS[1], "s", "--"),
+            ("rcca_local_loss", "RCCA 条件项", ACCESSIBLE_COLORS[2], "^", "-."),
+            ("rsp_source_loss", "RSP 来源项", ACCESSIBLE_COLORS[3], "D", ":"),
+            ("rsp_target_loss", "RSP 目标项", ACCESSIBLE_COLORS[4], "v", "--"),
+        ]
+        for key, label, color, marker, line_style in raw_series:
+            axes[0].plot(
+                epochs,
+                [row[key] for row in history],
+                color=color,
+                marker=marker,
+                linestyle=line_style,
+                markevery=mark_every,
+                label=label,
+            )
+        axes[0].set(title="方案A原始损失", xlabel="训练轮次", ylabel="损失值")
+        axes[0].legend(fontsize=8)
+
+        contribution_series = [
+            ("class_loss", "CE贡献", ACCESSIBLE_COLORS[0], "o", "-"),
+            ("weighted_rcca", "加权RCCA贡献", ACCESSIBLE_COLORS[1], "s", "--"),
+            ("weighted_rsp", "加权RSP贡献", ACCESSIBLE_COLORS[3], "^", "-."),
+        ]
+        for key, label, color, marker, line_style in contribution_series:
+            axes[1].plot(
+                epochs,
+                [row[key] for row in history],
+                color=color,
+                marker=marker,
+                linestyle=line_style,
+                markevery=mark_every,
+                label=label,
+            )
+        axes[1].set(title="总目标中的实际贡献", xlabel="训练轮次", ylabel="加权损失")
+        axes[1].legend(fontsize=8)
+
+        diagnostic_series = [
+            ("mean_reliability", "目标平均可靠性", ACCESSIBLE_COLORS[2], "o", "-"),
+            ("mean_coverage", "类别平均覆盖", ACCESSIBLE_COLORS[3], "s", "--"),
+            ("eta", "全局/条件混合系数", ACCESSIBLE_COLORS[4], "^", "-."),
+            (
+                "effective_adversarial_strength",
+                "实际对抗强度",
+                ACCESSIBLE_COLORS[5],
+                "D",
+                ":",
+            ),
+        ]
+        for key, label, color, marker, line_style in diagnostic_series:
+            axes[2].plot(
+                epochs,
+                [row[key] for row in history],
+                color=color,
+                marker=marker,
+                linestyle=line_style,
+                markevery=mark_every,
+                label=label,
+            )
+        axes[2].set(
+            title="可靠覆盖与对抗强度",
+            xlabel="训练轮次",
+            ylabel="系数",
+            ylim=(0.0, 1.0),
+        )
+        axes[2].legend(fontsize=8)
         _save_figure(fig, output_path)
 
 

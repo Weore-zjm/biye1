@@ -17,6 +17,7 @@ from training.train_cdan import run_cdan
 from training.train_dann import run_dann
 from training.train_cnn_se import run_cnn_se
 from training.train_cnn_se_dann import run_cnn_se_dann
+from training.train_cnn_se_dann_loss import run_cnn_se_dann_loss
 from scripts.generate_figures import generate_protocol_figures, generate_run_figures
 from utils.common import experiment_directories, load_config, upsert_protocol_summary
 
@@ -35,10 +36,17 @@ def main() -> None:
     parser.add_argument("--protocol", choices=sorted(PROTOCOL_FILES), required=True)
     parser.add_argument(
         "--models",
-        choices=["cnn", "dann", "cdan", "cnn_se", "cnn_se_dann"],
+        choices=[
+            "cnn",
+            "dann",
+            "cdan",
+            "cnn_se",
+            "cnn_se_dann",
+            "cnn_se_dann_loss",
+        ],
         nargs="+",
         default=["cnn", "dann"],
-        help="默认运行 CNN 和 DANN；也可指定 CDAN 或两个 SE 模型",
+        help="默认运行 CNN 和 DANN；也可指定 CDAN、SE 模型或方案A模型",
     )
     parser.add_argument("--epochs", type=int, help="临时覆盖配置中的训练轮数")
     parser.add_argument("--seed", type=int, help="临时覆盖随机种子")
@@ -93,6 +101,7 @@ def main() -> None:
                 "cdan": run_cdan,
                 "cnn_se": run_cnn_se,
                 "cnn_se_dann": run_cnn_se_dann,
+                "cnn_se_dann_loss": run_cnn_se_dann_loss,
             }
             # 批量协议由本脚本统一控制绘图参数，先关闭训练结束时的默认自动补图。
             previous_auto_setting = os.environ.get("GRADUATION_SKIP_AUTO_FIGURES")

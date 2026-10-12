@@ -1,6 +1,6 @@
-# CNN、DANN、CDAN 与 SELayer 电子鼻漂移补偿项目
+# CNN、DANN、CDAN、SELayer 与方案A损失电子鼻漂移补偿项目
 
-这是一个适合继续修改为毕业设计的基础项目。项目包含普通 CNN、基础 DANN、基础 CDAN，以及两个独立的 SELayer 消融基线。除明确使用 SE 的模型外，不加入其他注意力、中心损失、条件熵、MMD、残差网络或伪标签。
+这是一个适合继续修改为毕业设计的基础项目。项目包含普通 CNN、基础 DANN、基础 CDAN、两个独立的 SELayer 消融基线，以及单独的方案A候选损失实验。方案A尚未经过完整实验验证，不能预先表述为有效改进。
 
 ## 1. 项目结构
 
@@ -54,6 +54,7 @@ graduation/
 | `models/cnn_cdan.py` | 基础 CNN-CDAN，使用类别概率与64维特征的外积作为条件域判别输入。 |
 | `models/cnn_se.py` | 一维 SELayer、带三层 SE 的 CNN 骨干和分类模型。 |
 | `models/cnn_se_dann.py` | 使用 SE 骨干、GRL 和域判别器的 CNN+SELayer+DANN。 |
+| `models/cnn_se_dann_loss.py` | 使用 SE 骨干、共享条件域头并为 RCCA/RSP 提供接口的方案A模型。 |
 
 `models/cnn.py` 是以后修改主干网络时最主要的文件。模型输入统一为：
 
@@ -72,7 +73,7 @@ lr_decay_gamma: 10.0
 lr_decay_power: 0.75
 ```
 
-所有模型都使用 SGD 优化器。学习率在每个训练批次后根据整体训练进度 `p` 衰减：`lr = 0.01 / (1 + 10p)^0.75`，其中 `p` 从0逐渐增加到1。SELayer 默认使用 `se_reduction: 8`，三个 SE 层均位于 BatchNorm 后、ReLU 前，采用直接乘法加权。
+所有模型都使用 SGD 优化器。学习率在每个训练批次后根据整体训练进度 `p` 衰减：`lr = 0.01 / (1 + 10p)^0.75`，其中 `p` 从0逐渐增加到1。SELayer 默认使用 `se_reduction: 8`，所有 SE 层均位于 BatchNorm 后、ReLU 前，采用直接乘法加权。
 
 本项目中的基础 CDAN 使用原论文的多线性条件方式：将 `softmax` 类别概率与深度特征做外积，再送入域判别器。类别概率在该条件映射处停止梯度。不使用熵条件，因此它是 CDAN 基线而不是 `CDAN+E`。
 
@@ -86,8 +87,25 @@ lr_decay_power: 0.75
 | `training/train_cdan.py` | CDAN 的源域分类、条件域对抗训练、验证、测试和保存流程。 |
 | `training/train_cnn_se.py` | CNN+SELayer 独立完整训练流程，不导入或调用 `train_cnn.py`。 |
 | `training/train_cnn_se_dann.py` | CNN+SELayer+DANN 独立完整训练流程，不导入或调用 `train_dann.py`。 |
+| `training/train_cnn_se_dann_loss.py` | 方案A的独立训练流程，包含 CE 热身、EMA、RCCA、RSP、验证、保存和评估。 |
 
-五个训练文件都可以直接运行。原有三个训练文件保持原来的实现；两个 SE 文件各自包含完整的数据加载、训练、验证、保存和评估代码。DANN、CDAN 和 SE-DANN 中目标域气体标签不参加训练或最佳模型选择。
+所有训练文件都可以直接运行。原有训练入口保持原来的实现；新增方案A使用独立文件，不调用或修改基础 SE-DANN 训练。DANN、CDAN、SE-DANN和方案A中目标域气体标签均不参加训练或模型选择。
+
+方案A总目标为 `源域CE + 0.3×RCCA + 0.1×RSP`。前10%训练步骤只使用源域CE，之后使用EMA参考模型产生参考概率、源域类别原型和90%分位类内半径。RCCA表示可靠覆盖控制的条件域对齐，RSP表示半径容忍的类别结构保护；二者属于待实验检验的候选设计，不是已经验证的算法结论。
+
+方案A主要配置如下，全部可以在 YAML 中修改：
+
+| 配置 | 默认值 | 含义 |
+|---|---:|---|
+| `loss_warmup_ratio` | 0.1 | 只训练源域CE的步骤比例。 |
+| `ema_decay` | 0.99 | EMA参考模型的参数衰减系数。 |
+| `domain_loss_weight` | 0.3 | RCCA在总目标中的权重。 |
+| `rsp_loss_weight` | 0.1 | RSP在总目标中的权重。 |
+| `prototype_quantile` | 0.9 | 来源类内平方距离的半径分位数。 |
+| `confidence_temperature` | 1.0 | 学生和EMA类别概率使用的共同温度。 |
+| `reliability_js_temperature` | 0.1 | 学生与EMA预测稳定性温度。 |
+| `reliability_radius_temperature` | 2.0 | 来源几何支持的衰减温度。 |
+| `target_rsp_max_weight` | 0.25 | 目标RSP随进度爬坡后的最大内部权重。 |
 
 ### `utils/`：公共辅助工具
 
@@ -97,7 +115,7 @@ lr_decay_power: 0.75
 | `utils/common.py` | 配置读写、随机种子、设备、数据划分、模型加载和协议 CSV 定点更新。 |
 | `utils/scaler.py` | 标准化工具，只在源域训练子集上拟合。 |
 | `utils/metrics.py` | Accuracy、Precision、Recall、F1、混淆矩阵、验证和预测。 |
-| `utils/visualization.py` | 绘制训练三联图、两种混淆矩阵、特征分布图、协议对比图和 SE 权重热力图。 |
+| `utils/visualization.py` | 绘制训练三联图、方案A诊断图、两种混淆矩阵、特征分布图、协议对比图和 SE 权重热力图。 |
 
 ### `datasets/`：数据处理
 
@@ -115,7 +133,7 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | 文件 | 作用 |
 |---|---|
 | `scripts/__init__.py` | 空文件。 |
-| `scripts/run_protocol.py` | 一键运行 CNN、DANN、CDAN 或两个 SE 模型的完整实验协议。 |
+| `scripts/run_protocol.py` | 一键运行 CNN、DANN、CDAN、SE 或方案A模型的完整实验协议。 |
 | `scripts/generate_figures.py` | 从已有实验权重和结果补画 PCA、t-SNE、归一化混淆矩阵、协议对比图及适用的 SE 热力图。 |
 | `scripts/evaluate.py` | 重新加载已有模型并评估目标域。 |
 | `scripts/predict.py` | 导出每个样本的真实类别和预测类别 CSV。 |
@@ -128,7 +146,8 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | `tests/__init__.py` | 空文件。 |
 | `tests/test_models.py` | 检查 CNN/DANN/CDAN/SE 输出形状、SE 权重、CDAN 条件映射和 GRL。 |
 | `tests/test_datasets.py` | 检查数据数量、输入形状、Twin 特征和标准化防泄漏。 |
-| `tests/test_training.py` | 检查 DANN/CDAN/SE-DANN 损失不接收目标域类别标签。 |
+| `tests/test_scheme_a_loss.py` | 检查 EMA、可靠权重、RSP 边界、梯度路径和目标标签隔离。 |
+| `tests/test_training.py` | 检查 DANN/CDAN/SE-DANN 损失和目标标签隔离。 |
 | `tests/test_summary.py` | 检查协议汇总只更新唯一键对应行，其他模型结果保持不变。 |
 | `tests/test_visualization.py` | 检查归一化、分层抽样、PCA/t-SNE、协议缺失点和动态 SE 权重提取。 |
 
@@ -246,6 +265,12 @@ CNN+SELayer+DANN：
 conda run --no-capture-output -n breath_ai python training/train_cnn_se_dann.py --config configs/uci_setting1.yaml --source B1 --target B2
 ```
 
+CNN+SELayer+DANN+方案A：
+
+```powershell
+conda run --no-capture-output -n breath_ai python training/train_cnn_se_dann_loss.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
 参数含义：
 
 | 参数 | 含义 |
@@ -258,6 +283,7 @@ conda run --no-capture-output -n breath_ai python training/train_cnn_se_dann.py 
 | `train_cdan.py` | 目标域输入参加条件域对抗，但目标域气体标签不参加训练。 |
 | `train_cnn_se.py` | 独立的 SE-CNN 流程，只使用源域标签训练。 |
 | `train_cnn_se_dann.py` | 独立的 SE-DANN 流程，目标域标签不参加训练。 |
+| `train_cnn_se_dann_loss.py` | 独立的方案A流程；目标输入参加无监督适应，目标真实标签只用于最终评估。 |
 
 运行结果分别保存在：
 
@@ -272,6 +298,8 @@ checkpoints/uci/cnn_se/B1_to_B2/
 results/uci/cnn_se/B1_to_B2/
 checkpoints/uci/cnn_se_dann/B1_to_B2/
 results/uci/cnn_se_dann/B1_to_B2/
+checkpoints/uci/cnn_se_dann_loss/B1_to_B2/
+results/uci/cnn_se_dann_loss/B1_to_B2/
 ```
 
 快速检查完整流程时可在命令末尾增加 `--epochs 1`。
@@ -322,15 +350,21 @@ conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --prot
 conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cnn_se cnn_se_dann
 ```
 
+只运行完整方案A：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cnn_se_dann_loss
+```
+
 先用每组1个 epoch 检查完整批量流程：
 
 ```powershell
 conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models dann --epochs 1
 ```
 
-完整协议汇总保存在 `results/protocol_summaries/uci_setting1.csv`。批量协议和两个 SE 单次训练命令会按 `protocol + model + source_domains + target_domain` 定点更新对应行；修改 seed 后只覆盖同一模型、同一域组合的行，其他模型结果不变。
+完整协议汇总保存在 `results/protocol_summaries/uci_setting1.csv`。批量协议和各单次训练命令会按 `protocol + model + source_domains + target_domain` 定点更新对应行；修改 seed 后只覆盖同一模型、同一域组合的行，其他模型结果不变。
 
-每组训练完成后会自动生成适用的论文图。`cnn_se` 和 `cnn_se_dann` 除通用图外还会生成 SELayer 权重热力图；绘图代码通过模型中的 `channel_weights()` 接口动态发现 SE 层，因此以后新增的同类 SE 模型也可以自动生成。完整协议还会在每组结束后更新 Accuracy 和 Macro-F1 对比折线图。
+每组训练完成后会自动生成适用的论文图。`cnn_se`、`cnn_se_dann` 和 `cnn_se_dann_loss` 除通用图外还会生成 SELayer 权重热力图；绘图代码通过模型中的 `channel_weights()` 接口动态发现 SE 层。方案A另外生成损失贡献与可靠覆盖诊断图。完整协议还会在每组结束后更新 Accuracy 和 Macro-F1 对比折线图。
 
 其他协议：
 
@@ -372,6 +406,7 @@ tsne.png                           与 PCA 使用相同样本的 t-SNE 图
 embedding_coordinates.csv          两种降维坐标及对应样本、类别和批次
 se_channel_weights.png             三层 SE 卷积通道权重，仅 SE 模型生成
 se_channel_weights.npz             热力图对应的平均权重数值，仅 SE 模型生成
+loss_diagnostics.png               CE/RCCA/RSP贡献及可靠覆盖诊断，仅方案A生成
 ```
 
 SELayer 热力图中的32、64、128个通道是 CNN 学到的卷积特征通道，不是原始电子鼻传感器。目标域真实标签只用于训练结束后的最终评估和绘图，不参加训练、早停或最佳模型选择。

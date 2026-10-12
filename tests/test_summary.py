@@ -45,3 +45,12 @@ def test_summary_updates_only_matching_model_row(tmp_path):
     assert cnn_after["seed"] == 99
     assert cnn_after["accuracy"] == 0.80
     pd.testing.assert_series_equal(dann_before, dann_after, check_names=False)
+
+    upsert_protocol_summary(
+        {"protocol": "uci_setting1", "seed": 42},
+        _result("cnn_se_dann_loss", 0.75),
+        summary_path,
+    )
+    with_scheme_a = pd.read_csv(summary_path, encoding="utf-8-sig")
+    assert len(with_scheme_a) == 3
+    assert set(with_scheme_a["model"]) == {"cnn", "dann", "cnn_se_dann_loss"}

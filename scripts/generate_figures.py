@@ -35,6 +35,7 @@ from utils.visualization import (
     plot_embedding,
     plot_history,
     plot_protocol_comparisons,
+    plot_scheme_a_diagnostics,
     plot_se_channel_weights,
 )
 
@@ -390,6 +391,10 @@ def generate_run_figures(
         "confusion_matrix": result_dir / "confusion_matrix.png",
         "confusion_matrix_normalized": result_dir / "confusion_matrix_normalized.png",
     }
+    if config.get("model") == "cnn_se_dann_loss":
+        diagnostic_path = result_dir / "loss_diagnostics.png"
+        plot_scheme_a_diagnostics(history, diagnostic_path)
+        outputs["loss_diagnostics"] = diagnostic_path
     outputs.update(
         generate_supplementary_figures(
             result_dir,

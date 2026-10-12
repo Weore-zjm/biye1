@@ -21,6 +21,7 @@ from utils.visualization import (
     plot_confusion,
     plot_history,
     plot_protocol_comparisons,
+    plot_scheme_a_diagnostics,
     plot_se_channel_weights,
     prepare_protocol_series,
 )
@@ -53,6 +54,32 @@ def test_confusion_normalization_handles_zero_rows():
     normalized = normalize_confusion_matrix([[8, 2], [0, 0]])
     assert np.allclose(normalized[0].sum(), 1.0)
     assert np.allclose(normalized[1], 0.0)
+
+
+def test_scheme_a_diagnostic_figure_is_saved(tmp_path):
+    """方案A的损失贡献和可靠覆盖诊断图应能够独立生成。"""
+
+    history = []
+    for epoch in range(1, 4):
+        history.append(
+            {
+                "epoch": epoch,
+                "class_loss": 1.0 / epoch,
+                "rcca_global_loss": 0.7 / epoch,
+                "rcca_local_loss": 0.5 / epoch,
+                "rsp_source_loss": 0.2 / epoch,
+                "rsp_target_loss": 0.1 / epoch,
+                "weighted_rcca": 0.3 / epoch,
+                "weighted_rsp": 0.05 / epoch,
+                "mean_reliability": 0.2 * epoch,
+                "mean_coverage": 0.1 * epoch,
+                "eta": 0.15 * epoch,
+                "effective_adversarial_strength": 0.1 * epoch,
+            }
+        )
+    output_path = tmp_path / "loss_diagnostics.png"
+    plot_scheme_a_diagnostics(history, output_path)
+    assert output_path.stat().st_size > 0
 
 
 def test_confusion_plot_triggers_automatic_supplementary_figures(tmp_path, monkeypatch):

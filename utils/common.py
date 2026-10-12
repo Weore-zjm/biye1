@@ -395,6 +395,7 @@ def build_model(
     num_classes: int,
     dropout: float,
     se_reduction: int = 8,
+    feature_norm_epsilon: float = 1e-8,
 ):
     """根据保存的模型类型创建对应网络。"""
 
@@ -426,6 +427,15 @@ def build_model(
             dropout=dropout,
             se_reduction=se_reduction,
         )
+    if model_type == "cnn_se_dann_loss":
+        from models.cnn_se_dann_loss import CNNSEDANNLoss
+
+        return CNNSEDANNLoss(
+            num_classes=num_classes,
+            dropout=dropout,
+            se_reduction=se_reduction,
+            feature_norm_epsilon=feature_norm_epsilon,
+        )
     raise ValueError(f"未知模型类型：{model_type}")
 
 
@@ -442,6 +452,7 @@ def load_saved_run(checkpoint_dir: str | Path, requested_device: str = "auto"):
         int(checkpoint["num_classes"]),
         float(config.get("dropout", 0.3)),
         int(config.get("se_reduction", 8)),
+        float(config.get("feature_norm_epsilon", 1e-8)),
     )
     model.load_state_dict(checkpoint["model_state"])
     model.to(device).eval()
