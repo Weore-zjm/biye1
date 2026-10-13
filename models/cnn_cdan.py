@@ -39,7 +39,7 @@ class CNNCDAN(nn.Module):
         self,
         num_features: int = 8,
         num_classes: int = 6,
-        feature_dim: int = 64,
+        feature_dim: int = 128,
         dropout: float = 0.3,
     ):
         super().__init__()
@@ -60,15 +60,18 @@ class CNNCDAN(nn.Module):
         # 基础 CDAN 的域判别输入是“类别概率 × 深度特征”的外积。
         conditional_dim = num_classes * feature_dim
         self.domain_classifier = nn.Sequential(
-            nn.Linear(conditional_dim, 64),
+            nn.Linear(conditional_dim, 128),
+            nn.BatchNorm1d(128),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(128, 64),
             nn.BatchNorm1d(64),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(64, 32),
-            nn.BatchNorm1d(32),
             nn.ReLU(),
             nn.Dropout(dropout),
-            nn.Linear(32, 1),
+            nn.Linear(32, 2),
         )
 
     def set_grl_coefficient(self, coefficient: float) -> None:
@@ -77,7 +80,7 @@ class CNNCDAN(nn.Module):
         self.grl.set_coefficient(coefficient)
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
-        """提取与 CNN、DANN 相同的64维特征。"""
+        """提取与 CNN、DANN 相同的128维共享特征。"""
 
         return self.backbone(x)
 

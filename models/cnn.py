@@ -28,9 +28,9 @@ def use_source_batch_norm(backbone: nn.Module):
 
 
 class CNN1DBackbone(nn.Module):
-    """把电子鼻输入转换为64维深度特征。"""
+    """把电子鼻输入转换为128维共享深度特征。"""
 
-    def __init__(self, num_features: int = 8, feature_dim: int = 64, dropout: float = 0.3):
+    def __init__(self, num_features: int = 8, feature_dim: int = 128, dropout: float = 0.3):
         super().__init__()
         self.num_features = num_features
         self.feature_dim = feature_dim
@@ -54,7 +54,7 @@ class CNN1DBackbone(nn.Module):
             nn.AdaptiveAvgPool1d(1),
         )
 
-        # 全局池化得到128维向量，再投影为分类和域判别共用的64维特征。
+        # 全局池化得到128维向量，再投影为可替换骨干统一输出的共享特征。
         self.projection = nn.Sequential(
             nn.Flatten(),
             nn.Linear(128, feature_dim),
@@ -80,7 +80,7 @@ class CNN1D(nn.Module):
         self,
         num_features: int = 8,
         num_classes: int = 6,
-        feature_dim: int = 64,
+        feature_dim: int = 128,
         dropout: float = 0.3,
     ):
         super().__init__()
@@ -95,7 +95,7 @@ class CNN1D(nn.Module):
         )
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
-        """提取64维特征，供可视化或后续研究使用。"""
+        """提取128维共享特征，供可视化或后续研究使用。"""
 
         return self.backbone(x)
 

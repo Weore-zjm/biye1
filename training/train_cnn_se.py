@@ -27,6 +27,7 @@ from utils.common import (
     load_prepared,
     make_loader,
     parse_domain,
+    portable_project_path,
     resolve_device,
     save_json,
     save_yaml,
@@ -203,8 +204,8 @@ def run_cnn_se(config: dict) -> dict:
         "source_domains": source_domains,
         "target_domain": target_domain,
         "device_used": str(device),
-        "checkpoint_dir": str(checkpoint_dir),
-        "result_dir": str(result_dir),
+        "checkpoint_dir": portable_project_path(checkpoint_dir),
+        "result_dir": portable_project_path(result_dir),
     }
     joblib.dump(scaler, checkpoint_dir / "scaler.joblib")
     save_yaml(resolved_config, checkpoint_dir / "config.yaml")

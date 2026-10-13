@@ -28,6 +28,7 @@ from utils.common import (
     load_prepared,
     make_loader,
     parse_domain,
+    portable_project_path,
     resolve_device,
     save_json,
     save_yaml,
@@ -62,15 +63,15 @@ def compute_cdan_loss(
     domain_logits = torch.cat(
         [source_domain_logits, target_domain_logits],
         dim=0,
-    ).flatten()
-    domain_labels = torch.cat(
-        [torch.zeros_like(source_domain_logits), torch.ones_like(target_domain_logits)],
-        dim=0,
-    ).flatten()
-    domain_loss = nn.functional.binary_cross_entropy_with_logits(
-        domain_logits,
-        domain_labels,
     )
+    domain_labels = torch.cat(
+        [
+            torch.zeros(len(source_domain_logits), dtype=torch.long, device=domain_logits.device),
+            torch.ones(len(target_domain_logits), dtype=torch.long, device=domain_logits.device),
+        ],
+        dim=0,
+    )
+    domain_loss = nn.functional.cross_entropy(domain_logits, domain_labels)
     total_loss = class_loss + float(domain_weight) * domain_loss
     return total_loss, class_loss, domain_loss
 
@@ -133,13 +134,14 @@ def train_one_epoch(
         source_count += len(source_y)
         combined_logits = torch.cat(
             [source_domain_logits, target_domain_logits]
-        ).flatten()
+        )
         combined_labels = torch.cat(
-            [torch.zeros_like(source_domain_logits), torch.ones_like(target_domain_logits)]
-        ).flatten()
-        domain_correct += (
-            (combined_logits >= 0).float() == combined_labels
-        ).sum().item()
+            [
+                torch.zeros(len(source_domain_logits), dtype=torch.long, device=device),
+                torch.ones(len(target_domain_logits), dtype=torch.long, device=device),
+            ]
+        )
+        domain_correct += (combined_logits.argmax(dim=1) == combined_labels).sum().item()
         domain_count += len(combined_labels)
 
     return {
@@ -325,8 +327,8 @@ def run_cdan(config: dict) -> dict:
         "source_domains": source_domains,
         "target_domain": target_domain,
         "device_used": str(device),
-        "checkpoint_dir": str(checkpoint_dir),
-        "result_dir": str(result_dir),
+        "checkpoint_dir": portable_project_path(checkpoint_dir),
+        "result_dir": portable_project_path(result_dir),
         "entropy_conditioning": False,
         "randomized_multilinear_map": False,
     }

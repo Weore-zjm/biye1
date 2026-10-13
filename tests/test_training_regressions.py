@@ -65,8 +65,8 @@ def test_domain_forward_uses_one_mixed_head(model_class, sensor_count):
     assert seen_batches == [8]
     assert model.domain_classifier[1].num_batches_tracked.item() == 1
     assert source_class.shape == (5, 3)
-    assert source_domain.shape == (5, 1)
-    assert target_domain.shape == (3, 1)
+    assert source_domain.shape == (5, 2)
+    assert target_domain.shape == (3, 2)
     assert set(model.state_dict()) == original_keys
     restored = model_class(num_classes=3, dropout=0.0)
     restored.load_state_dict(model.state_dict(), strict=True)
@@ -84,8 +84,8 @@ def test_mixed_domain_gradient_direction_and_class_head_isolation(model_class, m
     # 直接提供深度特征，以隔离域头梯度，不混入骨干 BN 的影响。
     monkeypatch.setattr(reversed_model, "extract_features", lambda x: x)
     monkeypatch.setattr(ordinary_model, "extract_features", lambda x: x)
-    source = torch.randn(5, 64, requires_grad=True)
-    target = torch.randn(3, 64, requires_grad=True)
+    source = torch.randn(5, 128, requires_grad=True)
+    target = torch.randn(3, 128, requires_grad=True)
     ordinary_source = source.detach().clone().requires_grad_(True)
     ordinary_target = target.detach().clone().requires_grad_(True)
 
@@ -93,9 +93,9 @@ def test_mixed_domain_gradient_direction_and_class_head_isolation(model_class, m
         """只构造域损失，源域分类结果不加入此次求导。"""
 
         _, source_logits, target_logits = model.forward_domains(source_features, target_features)
-        logits = torch.cat([source_logits, target_logits]).flatten()
-        labels = torch.tensor([0.0] * 5 + [1.0] * 3)
-        return nn.functional.binary_cross_entropy_with_logits(logits, labels)
+        logits = torch.cat([source_logits, target_logits], dim=0)
+        labels = torch.tensor([0] * 5 + [1] * 3)
+        return nn.functional.cross_entropy(logits, labels)
 
     domain_loss(reversed_model, source, target).backward()
     domain_loss(ordinary_model, ordinary_source, ordinary_target).backward()
@@ -118,7 +118,7 @@ def test_mixed_head_preserves_mean_shift(model_class, monkeypatch):
     torch.manual_seed(42)
     model = model_class(num_classes=3, dropout=0.0).train()
     monkeypatch.setattr(model, "extract_features", lambda x: x)
-    source = torch.randn(32, 64)
+    source = torch.randn(32, 128)
     _, source_logits, target_logits = model.forward_domains(source, source + 10.0)
     assert (source_logits - target_logits).abs().max().item() > 1e-3
 

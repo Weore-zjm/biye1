@@ -116,6 +116,23 @@ def save_json(data, path: str | Path) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def portable_project_path(path: str | Path) -> str:
+    """项目内路径保存为相对路径，项目外测试目录保留绝对路径。"""
+
+    resolved = Path(path).resolve()
+    try:
+        return resolved.relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return str(resolved)
+
+
+def resolve_project_path(path: str | Path) -> Path:
+    """把配置中的项目相对路径解析到当前项目根目录。"""
+
+    candidate = Path(path)
+    return candidate if candidate.is_absolute() else PROJECT_ROOT / candidate
+
+
 def _normalize_source_domains(value) -> tuple[int, ...]:
     """把 CSV 中不同写法的源域统一为整数元组。"""
 
@@ -322,10 +339,19 @@ def load_json(path: str | Path):
 def select_domains(data: PreparedData, domains: Sequence[int]) -> np.ndarray:
     """返回指定域对应的样本下标。"""
 
-    wanted = np.asarray([int(value) for value in domains], dtype=np.int64)
+    requested = [int(value) for value in domains]
+    if not requested:
+        raise ValueError("至少需要指定一个域")
+    if len(set(requested)) != len(requested):
+        raise ValueError(f"指定域包含重复值：{requested}")
+    available = set(np.unique(data.domains).astype(int).tolist())
+    missing = sorted(set(requested).difference(available))
+    if missing:
+        raise ValueError(
+            f"指定域不存在或没有样本：{missing}；可用域为 {sorted(available)}"
+        )
+    wanted = np.asarray(requested, dtype=np.int64)
     indices = np.flatnonzero(np.isin(data.domains, wanted))
-    if len(indices) == 0:
-        raise ValueError(f"指定域没有样本：{wanted.tolist()}")
     return indices
 
 
@@ -368,6 +394,10 @@ def make_loader(
 ) -> DataLoader:
     """根据全局样本下标创建可复现的数据加载器。"""
 
+    if batch_size < 1:
+        raise ValueError("batch_size 必须大于等于1")
+    if shuffle and batch_size < 2:
+        raise ValueError("训练批次大小必须大于等于2，否则 BatchNorm 无法稳定训练")
     dataset = ArrayDataset(x[indices], y[indices])
     generator = torch.Generator().manual_seed(seed)
     # 避免 BatchNorm 在最后一个批次只收到一个样本。
@@ -454,6 +484,17 @@ def load_saved_run(checkpoint_dir: str | Path, requested_device: str = "auto"):
 
     checkpoint_dir = Path(checkpoint_dir)
     config = load_yaml(checkpoint_dir / "config.yaml")
+    configured_result = resolve_project_path(config.get("result_dir", ""))
+    if not config.get("result_dir") or not configured_result.exists():
+        try:
+            relative = checkpoint_dir.resolve().relative_to(
+                (PROJECT_ROOT / "checkpoints").resolve()
+            )
+            configured_result = PROJECT_ROOT / "results" / relative
+        except ValueError:
+            configured_result = checkpoint_dir.parent / "results"
+    config["checkpoint_dir"] = str(checkpoint_dir.resolve())
+    config["result_dir"] = str(configured_result.resolve())
     data = load_prepared(CACHE_PATHS[config["dataset"]])
     device = resolve_device(requested_device)
     checkpoint = torch.load(checkpoint_dir / "best.pt", map_location=device)

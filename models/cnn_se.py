@@ -46,12 +46,12 @@ class SELayer(nn.Module):
 
 
 class CNNSEBackbone(nn.Module):
-    """在三个卷积模块中加入 SELayer，并输出64维特征。"""
+    """在三个卷积模块中加入 SELayer，并输出128维共享特征。"""
 
     def __init__(
         self,
         num_features: int = 8,
-        feature_dim: int = 64,
+        feature_dim: int = 128,
         dropout: float = 0.3,
         se_reduction: int = 8,
     ):
@@ -105,7 +105,7 @@ class CNNSE(nn.Module):
         self,
         num_features: int = 8,
         num_classes: int = 6,
-        feature_dim: int = 64,
+        feature_dim: int = 128,
         dropout: float = 0.3,
         se_reduction: int = 8,
     ):
@@ -126,7 +126,7 @@ class CNNSE(nn.Module):
         )
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
-        """提取64维特征，供可视化或后续研究使用。"""
+        """提取128维共享特征，供可视化或后续研究使用。"""
 
         return self.backbone(x)
 

@@ -68,6 +68,12 @@ def _save_figure(fig: plt.Figure, output_path: str | Path) -> None:
     plt.close(fig)
 
 
+def _figures_deferred() -> bool:
+    """批量协议训练阶段延后绘图，避免绘图异常中断后续模型。"""
+
+    return os.environ.get("GRADUATION_DEFER_FIGURES") == "1"
+
+
 _configure_chinese_font()
 
 
@@ -89,6 +95,8 @@ def plot_confusion(
 ) -> None:
     """保存计数型混淆矩阵，并在同目录自动保存逐行归一化版本。"""
 
+    if _figures_deferred():
+        return
     output_path = Path(output_path)
     values = np.asarray(matrix, dtype=np.int64)
     with plt.rc_context({"axes.grid": False}):
@@ -148,6 +156,8 @@ def plot_confusion(
 def plot_history(history: list[dict], output_path: str | Path) -> None:
     """保存损失、源域验证 Macro-F1 和真实学习率三联图。"""
 
+    if _figures_deferred():
+        return
     if not history:
         raise ValueError("训练历史为空，无法绘制训练曲线")
     required = {"epoch", "train_loss", "val_loss", "val_macro_f1", "learning_rate"}
@@ -219,6 +229,8 @@ def plot_history(history: list[dict], output_path: str | Path) -> None:
 def plot_scheme_a_diagnostics(history: list[dict], output_path: str | Path) -> None:
     """绘制方案A的原始损失、加权贡献和可靠覆盖诊断图。"""
 
+    if _figures_deferred():
+        return
     if not history:
         raise ValueError("训练历史为空，无法绘制方案A诊断图")
     required = {
@@ -381,9 +393,12 @@ def plot_embedding(
             )
             for group_name, marker in group_markers.items()
         ]
-        first_legend = axes[0].legend(handles=class_handles, title="气体类别", loc="best")
-        axes[0].add_artist(first_legend)
-        axes[0].legend(handles=domain_handles, title="域类型", loc="lower right")
+        axes[0].legend(
+            handles=[*class_handles, *domain_handles],
+            title="颜色=气体类别，形状=域类型",
+            loc="best",
+            ncols=2 if len(class_handles) > 4 else 1,
+        )
         axes[0].set_title(f"{method_name}：按气体类别与域类型")
 
         domain_colors = plt.get_cmap("tab20", max(len(unique_domains), 1))
@@ -403,9 +418,20 @@ def plot_embedding(
         axes[1].legend(title="数据批次", loc="best", ncols=2 if len(unique_domains) > 6 else 1)
         axes[1].set_title(f"{method_name}：按数据批次")
 
+        finite_coordinates = coordinates[np.isfinite(coordinates).all(axis=1)]
+        if len(finite_coordinates) == 0:
+            raise ValueError("降维坐标不包含有限数值")
+        coordinate_min = finite_coordinates.min(axis=0)
+        coordinate_max = finite_coordinates.max(axis=0)
+        span = np.maximum(coordinate_max - coordinate_min, 1e-6)
+        lower = coordinate_min - 0.05 * span
+        upper = coordinate_max + 0.05 * span
         for ax in axes:
             ax.set_xlabel(f"{method_name} 维度1")
             ax.set_ylabel(f"{method_name} 维度2")
+            ax.set_xlim(lower[0], upper[0])
+            ax.set_ylim(lower[1], upper[1])
+            ax.set_aspect("equal", adjustable="box")
         _save_figure(fig, output_path)
 
 

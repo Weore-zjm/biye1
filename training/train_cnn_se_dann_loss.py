@@ -33,6 +33,7 @@ from utils.common import (
     load_prepared,
     make_loader,
     parse_domain,
+    portable_project_path,
     resolve_device,
     save_json,
     save_yaml,
@@ -395,19 +396,19 @@ def compute_reliability(
     }
 
 
-def _balanced_binary_loss(
+def _balanced_domain_loss(
     source_logits: torch.Tensor,
     target_logits: torch.Tensor,
 ) -> torch.Tensor:
     """对源域和目标域分别求均值后各占一半。"""
 
-    source_loss = F.binary_cross_entropy_with_logits(
-        source_logits.flatten(),
-        torch.zeros_like(source_logits).flatten(),
+    source_loss = F.cross_entropy(
+        source_logits,
+        torch.zeros(len(source_logits), dtype=torch.long, device=source_logits.device),
     )
-    target_loss = F.binary_cross_entropy_with_logits(
-        target_logits.flatten(),
-        torch.ones_like(target_logits).flatten(),
+    target_loss = F.cross_entropy(
+        target_logits,
+        torch.ones(len(target_logits), dtype=torch.long, device=target_logits.device),
     )
     return 0.5 * (source_loss + target_loss)
 
@@ -446,15 +447,19 @@ def compute_rcca_loss(
         torch.split(all_domain_logits, sizes, dim=0)
     )
 
-    global_loss = _balanced_binary_loss(source_global_logits, target_global_logits)
-    source_local_losses = F.binary_cross_entropy_with_logits(
-        source_local_logits.flatten(),
-        torch.zeros_like(source_local_logits).flatten(),
+    global_loss = _balanced_domain_loss(source_global_logits, target_global_logits)
+    source_local_losses = F.cross_entropy(
+        source_local_logits,
+        torch.zeros(
+            len(source_local_logits), dtype=torch.long, device=source_local_logits.device
+        ),
         reduction="none",
     )
-    target_local_losses = F.binary_cross_entropy_with_logits(
-        target_local_logits.flatten(),
-        torch.ones_like(target_local_logits).flatten(),
+    target_local_losses = F.cross_entropy(
+        target_local_logits,
+        torch.ones(
+            len(target_local_logits), dtype=torch.long, device=target_local_logits.device
+        ),
         reduction="none",
     )
 
@@ -483,14 +488,18 @@ def compute_rcca_loss(
     rcca_loss = (1.0 - eta) * global_loss + eta * local_loss
 
     global_predictions = torch.cat(
-        [source_global_logits.flatten(), target_global_logits.flatten()]
-    ) >= 0
+        [source_global_logits, target_global_logits], dim=0
+    ).argmax(dim=1)
     global_labels = torch.cat(
         [
-            torch.zeros_like(source_global_logits).flatten(),
-            torch.ones_like(target_global_logits).flatten(),
+            torch.zeros(
+                len(source_global_logits), dtype=torch.long, device=source_global_logits.device
+            ),
+            torch.ones(
+                len(target_global_logits), dtype=torch.long, device=target_global_logits.device
+            ),
         ]
-    ).bool()
+    )
     domain_accuracy = (global_predictions == global_labels).float().mean()
     return rcca_loss, {
         "global_loss": global_loss,
@@ -1071,8 +1080,8 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
         "source_domains": source_domains,
         "target_domain": target_domain,
         "device_used": str(device),
-        "checkpoint_dir": str(checkpoint_dir),
-        "result_dir": str(result_dir),
+        "checkpoint_dir": portable_project_path(checkpoint_dir),
+        "result_dir": portable_project_path(result_dir),
     }
     joblib.dump(scaler, checkpoint_dir / "scaler.joblib")
     save_yaml(resolved_config, checkpoint_dir / "config.yaml")

@@ -1,41 +1,55 @@
-__pycache__/
+# 默认不跟踪根目录中的其他资料，只开放下面确认过的项目文件。
+/*
+
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/environment.yml
+!/pytest.ini
+
+!/models/
+!/models/**
+!/scripts/
+!/scripts/**
+!/configs/
+!/configs/**
+!/utils/
+!/utils/**
+!/datasets/
+!/datasets/**
+!/tests/
+!/tests/**
+!/training/
+!/training/**
+
+# data 目录只提交说明文件和两个原始数据目录占位文件，不提交真实数据。
+!/data/
+/data/*
+!/data/README.md
+!/data/raw/
+/data/raw/*
+!/data/raw/uci/
+/data/raw/uci/*
+!/data/raw/uci/.gitkeep
+!/data/raw/twin/
+/data/raw/twin/*
+!/data/raw/twin/.gitkeep
+
+# 即使位于允许提交的目录中，也排除缓存、编辑器配置和敏感文件。
+**/__pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
 .idea/
 .vscode/
-
-# 本地排障、工作记录和系统/编辑器临时文件，不属于项目交付物。
-/tmp/
-/results/.pytest_tmp/
-/.local/
 Thumbs.db
 .DS_Store
 ~$*
 *.tmp
 *.bak
-
-# 不将账号、令牌、私钥或本地虚拟环境提交到代码仓库。
 .env
 .env.*
-!.env.example
 *.key
 *.pem
 .venv/
 venv/
-
-data/raw/*
-!data/raw/uci/
-data/raw/uci/*
-!data/raw/uci/.gitkeep
-!data/raw/twin/
-data/raw/twin/*
-!data/raw/twin/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
-
-# 权重、标准化器及结果是用户要求的交付内容，不再整体忽略。
-# 数据只排除上述原始/预处理目录和下方调研数据集压缩包。
-
-# 调研阶段下载的数据集压缩包仅保留在本地，不提交到远程仓库
-毕业报告的其他事宜/跨批次气体漂移数据集调研/数据集文件/**/*.zip

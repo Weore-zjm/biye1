@@ -152,16 +152,26 @@ def compute_embeddings(
 
 
 def _resolve_checkpoint_dir(config: dict, result_dir: Path) -> Path:
-    """从保存配置中解析权重目录，并兼容相对路径。"""
+    """解析权重目录，并在旧绝对路径失效时按结果目录回退。"""
 
+    configured = None
     if "checkpoint_dir" in config:
-        checkpoint_dir = Path(config["checkpoint_dir"])
-        if not checkpoint_dir.is_absolute():
-            checkpoint_dir = PROJECT_ROOT / checkpoint_dir
-        return checkpoint_dir
+        configured = Path(config["checkpoint_dir"])
+        if not configured.is_absolute():
+            configured = PROJECT_ROOT / configured
+        if configured.exists():
+            return configured
 
-    relative = result_dir.resolve().relative_to((PROJECT_ROOT / "results").resolve())
-    return PROJECT_ROOT / "checkpoints" / relative
+    try:
+        relative = result_dir.resolve().relative_to((PROJECT_ROOT / "results").resolve())
+        derived = PROJECT_ROOT / "checkpoints" / relative
+        if derived.exists() or configured is None:
+            return derived
+    except ValueError:
+        pass
+    if configured is not None:
+        return configured
+    raise FileNotFoundError(f"无法根据结果目录定位权重：{result_dir}")
 
 
 def _make_visualization_loader(

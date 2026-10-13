@@ -42,7 +42,7 @@ def validate_source(model, loader, device: torch.device) -> dict:
 
 @torch.no_grad()
 def predict_loader(model, loader, device: torch.device) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """返回真实标签、预测标签和模型提取的64维特征。"""
+    """返回真实标签、预测标签和模型提取的128维共享特征。"""
 
     model.eval()
     truths = []

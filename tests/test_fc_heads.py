@@ -54,22 +54,36 @@ def test_fc_head_structure_and_single_sample_evaluation(model_name, sensors, cla
         nn.Linear, nn.BatchNorm1d, nn.ReLU, nn.Dropout, nn.Linear,
     ]
     assert [(module.in_features, module.out_features) for module in head
-            if isinstance(module, nn.Linear)] == [(64, 64), (64, classes)]
+            if isinstance(module, nn.Linear)] == [(128, 64), (64, classes)]
     if hasattr(model, "domain_classifier"):
         domain_head = model.domain_classifier
-        assert [type(module) for module in domain_head] == [
-            nn.Linear, nn.BatchNorm1d, nn.ReLU, nn.Dropout,
-            nn.Linear, nn.BatchNorm1d, nn.ReLU, nn.Dropout, nn.Linear,
-        ]
-        assert [module.num_features for module in domain_head
-                if isinstance(module, nn.BatchNorm1d)] == [64, 32]
-        assert domain_head[-1].out_features == 1
+        if model_name in {"cdan", "cnn_se_dann_loss"}:
+            assert [type(module) for module in domain_head] == [
+                nn.Linear, nn.BatchNorm1d, nn.ReLU, nn.Dropout,
+                nn.Linear, nn.BatchNorm1d, nn.ReLU, nn.Dropout,
+                nn.Linear, nn.ReLU, nn.Dropout, nn.Linear,
+            ]
+            assert domain_head[0].in_features == classes * 128
+            assert [module.out_features for module in domain_head
+                    if isinstance(module, nn.Linear)] == [128, 64, 32, 2]
+            assert [module.num_features for module in domain_head
+                    if isinstance(module, nn.BatchNorm1d)] == [128, 64]
+        else:
+            assert [type(module) for module in domain_head] == [
+                nn.Linear, nn.BatchNorm1d, nn.ReLU, nn.Dropout,
+                nn.Linear, nn.BatchNorm1d, nn.ReLU, nn.Dropout, nn.Linear,
+            ]
+            assert [(module.in_features, module.out_features) for module in domain_head
+                    if isinstance(module, nn.Linear)] == [(128, 64), (64, 32), (32, 2)]
+            assert [module.num_features for module in domain_head
+                    if isinstance(module, nn.BatchNorm1d)] == [64, 32]
+        assert domain_head[-1].out_features == 2
     x = torch.randn(4, sensors, 8)
     with torch.no_grad():
         full = model(x, return_features=True)
         single = model(x[:1], return_features=True)
     assert full[0].shape == (4, classes)
-    assert full[-1].shape == (4, 64)
+    assert full[-1].shape == (4, 128)
     assert torch.allclose(full[0][:1], single[0], atol=1e-6)
     assert torch.allclose(full[-1][:1], single[-1], atol=1e-6)
 
@@ -137,10 +151,10 @@ def test_target_classifier_preserves_gradient_and_restores_bn_mode():
     """复用源域分类统计不冻结参数或输入梯度，异常后恢复模式和 Dropout。"""
 
     model = CNNCDAN(num_classes=3, dropout=0.0).train()
-    model.class_classifier(torch.randn(6, 64))
+    model.class_classifier(torch.randn(6, 128))
     head = model.class_classifier
     before = {name: value.clone() for name, value in head.named_buffers()}
-    target = torch.randn(2, 64, requires_grad=True)
+    target = torch.randn(2, 128, requires_grad=True)
     with use_source_batch_norm(head):
         assert not head[1].training
         assert head[3].training
@@ -203,7 +217,7 @@ def test_real_uci_training_and_saved_tools(model_name, module_name, runner, monk
     )
     assert (result_dir / "predictions_export.csv").exists()
     with np.load(result_dir / "exported_features.npz") as exported:
-        assert exported["features"].shape == (1689, 64)
+        assert exported["features"].shape == (1689, 128)
 
     # 缩小绘图样本量验证自动补图的模型接口，仍同时生成 PCA 和 t-SNE。
     from scripts.generate_figures import generate_run_figures

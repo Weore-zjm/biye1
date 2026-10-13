@@ -17,7 +17,7 @@ class CNNSEDANN(nn.Module):
         self,
         num_features: int = 8,
         num_classes: int = 6,
-        feature_dim: int = 64,
+        feature_dim: int = 128,
         dropout: float = 0.3,
         se_reduction: int = 8,
     ):
@@ -46,7 +46,7 @@ class CNNSEDANN(nn.Module):
             nn.BatchNorm1d(32),
             nn.ReLU(),
             nn.Dropout(dropout),
-            nn.Linear(32, 1),
+            nn.Linear(32, 2),
         )
 
     def set_grl_coefficient(self, coefficient: float) -> None:
@@ -55,7 +55,7 @@ class CNNSEDANN(nn.Module):
         self.grl.set_coefficient(coefficient)
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
-        """提取加入通道注意力后的64维特征。"""
+        """提取加入通道注意力后的128维共享特征。"""
 
         return self.backbone(x)
 

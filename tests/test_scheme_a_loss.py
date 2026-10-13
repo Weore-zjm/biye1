@@ -22,7 +22,7 @@ from training.train_cnn_se_dann_loss import (
 def _statistics() -> ReferenceStatistics:
     """构造两个有效类别和一个无效类别的单位原型。"""
 
-    prototypes = torch.zeros(3, 64)
+    prototypes = torch.zeros(3, 128)
     prototypes[0, 0] = 1.0
     prototypes[1, 1] = 1.0
     return ReferenceStatistics(

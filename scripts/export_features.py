@@ -1,4 +1,4 @@
-"""使用已经训练的模型导出64维深度特征。"""
+"""使用已经训练的模型导出128维共享深度特征。"""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from utils.metrics import predict_loader
 def main() -> None:
     """导出指定域的特征、标签、预测结果和样本编号。"""
 
-    parser = argparse.ArgumentParser(description="导出 CNN 或 DANN 学到的64维特征。")
+    parser = argparse.ArgumentParser(description="导出六种模型学到的128维共享特征。")
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
     parser.add_argument("--domains", nargs="+", required=True, help="例如 B1 B2")
     parser.add_argument("--output", type=Path)

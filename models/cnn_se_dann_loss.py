@@ -18,7 +18,7 @@ class CNNSEDANNLoss(nn.Module):
         self,
         num_features: int = 8,
         num_classes: int = 6,
-        feature_dim: int = 64,
+        feature_dim: int = 128,
         dropout: float = 0.3,
         se_reduction: int = 8,
         feature_norm_epsilon: float = 1e-8,
@@ -52,15 +52,18 @@ class CNNSEDANNLoss(nn.Module):
         # 全局和条件分支都映射为“类别数×特征维数”，因此共用同一个域头。
         conditional_dim = num_classes * feature_dim
         self.domain_classifier = nn.Sequential(
-            nn.Linear(conditional_dim, 64),
+            nn.Linear(conditional_dim, 128),
+            nn.BatchNorm1d(128),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(128, 64),
             nn.BatchNorm1d(64),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(64, 32),
-            nn.BatchNorm1d(32),
             nn.ReLU(),
             nn.Dropout(dropout),
-            nn.Linear(32, 1),
+            nn.Linear(32, 2),
         )
 
     def set_grl_coefficient(self, coefficient: float) -> None:
@@ -69,7 +72,7 @@ class CNNSEDANNLoss(nn.Module):
         self.grl.set_coefficient(coefficient)
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
-        """提取供分类器使用的原始64维特征。"""
+        """提取供分类器使用的原始128维共享特征。"""
 
         return self.backbone(x)
 
@@ -113,7 +116,7 @@ class CNNSEDANNLoss(nn.Module):
         return global_features, conditional_features
 
     def discriminate(self, domain_features: torch.Tensor) -> torch.Tensor:
-        """经 GRL 和共享域判别器输出域 logit。"""
+        """经 GRL 和共享域判别器输出源域/目标域两个 logits。"""
 
         return self.domain_classifier(self.grl(domain_features))
 

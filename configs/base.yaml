@@ -29,6 +29,6 @@ target_rsp_max_weight: 0.25
 feature_norm_epsilon: 1.0e-8
 prototype_radius_floor: 1.0e-4
 num_workers: 0
-patience: 0
+patience: 40
 device: auto
 

@@ -19,8 +19,8 @@ def test_dann_loss_does_not_accept_target_class_labels():
 
     source_logits = torch.randn(4, 3, requires_grad=True)
     source_labels = torch.tensor([0, 1, 2, 0])
-    source_domain = torch.randn(4, 1, requires_grad=True)
-    target_domain = torch.randn(5, 1, requires_grad=True)
+    source_domain = torch.randn(4, 2, requires_grad=True)
+    target_domain = torch.randn(5, 2, requires_grad=True)
     total, class_loss, domain_loss = compute_dann_loss(
         source_logits,
         source_labels,
@@ -41,8 +41,8 @@ def test_cdan_loss_does_not_accept_target_class_labels():
 
     source_logits = torch.randn(4, 3, requires_grad=True)
     source_labels = torch.tensor([0, 1, 2, 0])
-    source_domain = torch.randn(4, 1, requires_grad=True)
-    target_domain = torch.randn(5, 1, requires_grad=True)
+    source_domain = torch.randn(4, 2, requires_grad=True)
+    target_domain = torch.randn(5, 2, requires_grad=True)
     total, class_loss, domain_loss = compute_cdan_loss(
         source_logits,
         source_labels,
@@ -63,8 +63,8 @@ def test_cnn_se_dann_loss_does_not_accept_target_class_labels():
 
     source_logits = torch.randn(4, 3, requires_grad=True)
     source_labels = torch.tensor([0, 1, 2, 0])
-    source_domain = torch.randn(4, 1, requires_grad=True)
-    target_domain = torch.randn(5, 1, requires_grad=True)
+    source_domain = torch.randn(4, 2, requires_grad=True)
+    target_domain = torch.randn(5, 2, requires_grad=True)
     total, class_loss, domain_loss = compute_cnn_se_dann_loss(
         source_logits,
         source_labels,

@@ -22,7 +22,7 @@ def test_cnn_supports_uci_and_twin_inputs():
 
 
 def test_dann_output_shapes():
-    """DANN 应输出分类结果、域结果和64维特征。"""
+    """DANN 应输出分类结果、两类域结果和128维特征。"""
 
     model = CNNDANN(num_classes=4).eval()
     with torch.no_grad():
@@ -31,12 +31,12 @@ def test_dann_output_shapes():
             return_features=True,
         )
     assert class_logits.shape == (5, 4)
-    assert domain_logits.shape == (5, 1)
-    assert features.shape == (5, 64)
+    assert domain_logits.shape == (5, 2)
+    assert features.shape == (5, 128)
 
 
 def test_cdan_output_and_condition_shapes():
-    """CDAN 应使用类别概率和64维特征构造条件域判别输入。"""
+    """CDAN 应使用类别概率和128维特征构造条件域判别输入。"""
 
     model = CNNCDAN(num_classes=4).eval()
     with torch.no_grad():
@@ -46,16 +46,16 @@ def test_cdan_output_and_condition_shapes():
         )
         conditioned = model.conditional_features(features, class_logits)
     assert class_logits.shape == (5, 4)
-    assert domain_logits.shape == (5, 1)
-    assert features.shape == (5, 64)
-    assert conditioned.shape == (5, 4 * 64)
+    assert domain_logits.shape == (5, 2)
+    assert features.shape == (5, 128)
+    assert conditioned.shape == (5, 4 * 128)
 
 
 def test_cdan_condition_stops_class_probability_gradient():
     """基础 CDAN 的域损失不应通过类别概率反传到分类头。"""
 
     model = CNNCDAN(num_classes=3)
-    features = torch.randn(2, 64, requires_grad=True)
+    features = torch.randn(2, 128, requires_grad=True)
     class_logits = torch.randn(2, 3, requires_grad=True)
     model.conditional_features(features, class_logits).sum().backward()
     assert features.grad is not None
@@ -87,7 +87,7 @@ def test_cnn_se_supports_uci_and_twin_inputs():
 
 
 def test_cnn_se_dann_output_shapes():
-    """CNN+SELayer+DANN 应输出分类、域判别结果和64维特征。"""
+    """CNN+SELayer+DANN 应输出分类、域判别结果和128维特征。"""
 
     model = CNNSEDANN(num_classes=4, se_reduction=8).eval()
     with torch.no_grad():
@@ -96,8 +96,8 @@ def test_cnn_se_dann_output_shapes():
             return_features=True,
         )
     assert class_logits.shape == (5, 4)
-    assert domain_logits.shape == (5, 1)
-    assert features.shape == (5, 64)
+    assert domain_logits.shape == (5, 2)
+    assert features.shape == (5, 128)
 
 
 @pytest.mark.parametrize(
@@ -113,7 +113,7 @@ def test_build_model_supports_se_variants(model_type):
 
 @pytest.mark.parametrize("sensor_count,class_count", [(16, 6), (8, 4)])
 def test_cnn_se_dann_loss_output_and_condition_shapes(sensor_count, class_count):
-    """方案A模型应兼容两套数据，并构造64乘类别数的域表示。"""
+    """方案A模型应兼容两套数据，并构造128乘类别数的域表示。"""
 
     model = CNNSEDANNLoss(num_classes=class_count, se_reduction=8).eval()
     x = torch.randn(5, sensor_count, 8)
@@ -123,17 +123,17 @@ def test_cnn_se_dann_loss_output_and_condition_shapes(sensor_count, class_count)
         probabilities = torch.softmax(class_logits, dim=1)
         global_features, local_features = model.domain_features(normalized, probabilities)
     assert class_logits.shape == (5, class_count)
-    assert domain_logits.shape == (5, 1)
-    assert features.shape == (5, 64)
-    assert global_features.shape == (5, 64 * class_count)
-    assert local_features.shape == (5, 64 * class_count)
+    assert domain_logits.shape == (5, 2)
+    assert features.shape == (5, 128)
+    assert global_features.shape == (5, 128 * class_count)
+    assert local_features.shape == (5, 128 * class_count)
 
 
 def test_scheme_a_domain_probabilities_stop_gradient():
     """RCCA 域表示不得通过参考类别概率更新分类分支。"""
 
     model = CNNSEDANNLoss(num_classes=3)
-    features = torch.randn(4, 64, requires_grad=True)
+    features = torch.randn(4, 128, requires_grad=True)
     probability_logits = torch.randn(4, 3, requires_grad=True)
     probabilities = torch.softmax(probability_logits, dim=1)
     _, local_features = model.domain_features(features, probabilities)

@@ -54,7 +54,7 @@ class CNNDANN(nn.Module):
         self,
         num_features: int = 8,
         num_classes: int = 6,
-        feature_dim: int = 64,
+        feature_dim: int = 128,
         dropout: float = 0.3,
     ):
         super().__init__()
@@ -77,7 +77,7 @@ class CNNDANN(nn.Module):
             nn.BatchNorm1d(32),
             nn.ReLU(),
             nn.Dropout(dropout),
-            nn.Linear(32, 1),
+            nn.Linear(32, 2),
         )
 
     def set_grl_coefficient(self, coefficient: float) -> None:

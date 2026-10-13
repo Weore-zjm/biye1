@@ -69,6 +69,16 @@ def main() -> None:
     summary_dir = PROJECT_ROOT / "results" / "protocol_summaries"
     summary_dir.mkdir(parents=True, exist_ok=True)
     summary_path = summary_dir / f"{args.protocol}.csv"
+    figure_failures: dict[Path, str] = {}
+    protocol_figure_error = ""
+    runners = {
+        "cnn": run_cnn,
+        "dann": run_dann,
+        "cdan": run_cdan,
+        "cnn_se": run_cnn_se,
+        "cnn_se_dann": run_cnn_se_dann,
+        "cnn_se_dann_loss": run_cnn_se_dann_loss,
+    }
 
     for model_name in args.models:
         for target_domain in target_domains:
@@ -95,17 +105,11 @@ def main() -> None:
                 f"协议 {args.protocol}：模型={model_name}，"
                 f"源域={source_domains}，目标域=B{target_domain}"
             )
-            runners = {
-                "cnn": run_cnn,
-                "dann": run_dann,
-                "cdan": run_cdan,
-                "cnn_se": run_cnn_se,
-                "cnn_se_dann": run_cnn_se_dann,
-                "cnn_se_dann_loss": run_cnn_se_dann_loss,
-            }
             # 批量协议由本脚本统一控制绘图参数，先关闭训练结束时的默认自动补图。
             previous_auto_setting = os.environ.get("GRADUATION_SKIP_AUTO_FIGURES")
+            previous_defer_setting = os.environ.get("GRADUATION_DEFER_FIGURES")
             os.environ["GRADUATION_SKIP_AUTO_FIGURES"] = "1"
+            os.environ["GRADUATION_DEFER_FIGURES"] = "1"
             try:
                 result = runners[model_name](config)
             finally:
@@ -113,6 +117,10 @@ def main() -> None:
                     os.environ.pop("GRADUATION_SKIP_AUTO_FIGURES", None)
                 else:
                     os.environ["GRADUATION_SKIP_AUTO_FIGURES"] = previous_auto_setting
+                if previous_defer_setting is None:
+                    os.environ.pop("GRADUATION_DEFER_FIGURES", None)
+                else:
+                    os.environ["GRADUATION_DEFER_FIGURES"] = previous_defer_setting
             # 每完成一组就定点更新，保留其他模型和其他目标域的已有结果。
             upsert_protocol_summary(config, result, summary_path)
 
@@ -123,16 +131,51 @@ def main() -> None:
                 source_domains,
                 target_domain,
             )
-            generated = generate_run_figures(
+            try:
+                generated = generate_run_figures(
+                    result_dir,
+                    max_samples=args.figure_max_samples,
+                    device_name=args.device or "auto",
+                    include_tsne=not args.skip_tsne,
+                )
+                figure_failures.pop(result_dir, None)
+                print(f"本组已生成 {len(generated)} 个图表或坐标文件：{result_dir}")
+            except Exception as error:
+                figure_failures[result_dir] = f"{type(error).__name__}: {error}"
+                print(f"警告：本组补图失败，完整协议将继续训练并在结束时重试：{error}")
+
+            # 每完成一个目标批次都重新绘制；缺失模型或批次保留为空，不进行插值。
+            try:
+                generate_protocol_figures(summary_path, protocol=args.protocol)
+                protocol_figure_error = ""
+            except Exception as error:
+                protocol_figure_error = f"{type(error).__name__}: {error}"
+                print(f"警告：协议对比图生成失败，将在全部训练结束后重试：{error}")
+
+    # 单组补图异常不应浪费已经排队的训练；全部训练完成后统一重试一次。
+    for result_dir in list(figure_failures):
+        try:
+            generate_run_figures(
                 result_dir,
                 max_samples=args.figure_max_samples,
                 device_name=args.device or "auto",
                 include_tsne=not args.skip_tsne,
             )
-            print(f"本组已生成 {len(generated)} 个图表或坐标文件：{result_dir}")
-
-            # 每完成一个目标批次都重新绘制；缺失模型或批次保留为空，不进行插值。
+            figure_failures.pop(result_dir, None)
+        except Exception as error:
+            figure_failures[result_dir] = f"{type(error).__name__}: {error}"
+    if protocol_figure_error:
+        try:
             generate_protocol_figures(summary_path, protocol=args.protocol)
+            protocol_figure_error = ""
+        except Exception as error:
+            protocol_figure_error = f"{type(error).__name__}: {error}"
+
+    if figure_failures or protocol_figure_error:
+        details = [f"{path}: {error}" for path, error in figure_failures.items()]
+        if protocol_figure_error:
+            details.append(f"协议对比图: {protocol_figure_error}")
+        raise RuntimeError("训练已完成，但以下图表重试后仍失败：\n" + "\n".join(details))
 
     print(f"完整协议运行结束，汇总文件：{summary_path}")
 
