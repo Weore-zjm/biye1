@@ -22,6 +22,9 @@
 !/training/
 !/training/**
 
+# training 下的本地个人资料不属于训练代码，禁止进入仓库。
+/training/瞎搞/
+
 # data 目录只提交说明文件和两个原始数据目录占位文件，不提交真实数据。
 !/data/
 /data/*
