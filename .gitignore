@@ -5,18 +5,37 @@ __pycache__/
 .idea/
 .vscode/
 
+# 本地排障、工作记录和系统/编辑器临时文件，不属于项目交付物。
+/tmp/
+/results/.pytest_tmp/
+/.local/
+Thumbs.db
+.DS_Store
+~$*
+*.tmp
+*.bak
+
+# 不将账号、令牌、私钥或本地虚拟环境提交到代码仓库。
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+.venv/
+venv/
+
 data/raw/*
+!data/raw/uci/
+data/raw/uci/*
+!data/raw/uci/.gitkeep
+!data/raw/twin/
+data/raw/twin/*
+!data/raw/twin/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
-checkpoints/*
-!checkpoints/.gitkeep
-results/*
-!results/.gitkeep
 
-*.pt
-*.pth
-*.pkl
-*.joblib
+# 权重、标准化器及结果是用户要求的交付内容，不再整体忽略。
+# 数据只排除上述原始/预处理目录和下方调研数据集压缩包。
 
 # 调研阶段下载的数据集压缩包仅保留在本地，不提交到远程仓库
 毕业报告的其他事宜/跨批次气体漂移数据集调研/数据集文件/**/*.zip

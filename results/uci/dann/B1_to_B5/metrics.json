@@ -1,0 +1,117 @@
+{
+  "dataset": "uci",
+  "model": "dann",
+  "source_domains": [
+    1
+  ],
+  "target_domain": 5,
+  "best_epoch": 111,
+  "best_source_val_macro_f1": 1.0,
+  "target_metrics": {
+    "accuracy": 0.41624365482233505,
+    "macro_precision": 0.5157657657657658,
+    "macro_recall": 0.40166781688520814,
+    "macro_f1": 0.4228650659196093,
+    "classification_report": {
+      "Ethanol": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 28.0
+      },
+      "Ethylene": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 40.0
+      },
+      "Ammonia": {
+        "precision": 1.0,
+        "recall": 0.9,
+        "f1-score": 0.9473684210526315,
+        "support": 20.0
+      },
+      "Acetaldehyde": {
+        "precision": 0.5945945945945946,
+        "recall": 0.4782608695652174,
+        "f1-score": 0.5301204819277109,
+        "support": 46.0
+      },
+      "Acetone": {
+        "precision": 0.5,
+        "recall": 0.031746031746031744,
+        "f1-score": 0.05970149253731343,
+        "support": 63.0
+      },
+      "Toluene": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 0.0
+      },
+      "accuracy": 0.41624365482233505,
+      "macro avg": {
+        "precision": 0.5157657657657658,
+        "recall": 0.40166781688520814,
+        "f1-score": 0.4228650659196093,
+        "support": 197.0
+      },
+      "weighted avg": {
+        "precision": 0.6033063520373165,
+        "recall": 0.41624365482233505,
+        "f1-score": 0.4421020539064877,
+        "support": 197.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        0,
+        0,
+        0,
+        15,
+        1,
+        12
+      ],
+      [
+        0,
+        40,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        18,
+        0,
+        1,
+        0
+      ],
+      [
+        11,
+        0,
+        0,
+        22,
+        0,
+        13
+      ],
+      [
+        60,
+        0,
+        0,
+        0,
+        2,
+        1
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ]
+  }
+}

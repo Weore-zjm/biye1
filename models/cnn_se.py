@@ -116,7 +116,14 @@ class CNNSE(nn.Module):
             dropout=dropout,
             se_reduction=se_reduction,
         )
-        self.classifier = nn.Linear(feature_dim, num_classes)
+        # 分类头与普通 CNN 保持一致，便于公平比较 SE 的作用。
+        self.classifier = nn.Sequential(
+            nn.Linear(feature_dim, 64),
+            nn.BatchNorm1d(64),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(64, num_classes),
+        )
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
         """提取64维特征，供可视化或后续研究使用。"""

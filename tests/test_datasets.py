@@ -35,6 +35,7 @@ def test_twin_feature_shape_on_synthetic_curve():
     assert np.isfinite(features).all()
 
 
+@pytest.mark.real_data
 @pytest.mark.parametrize(
     ("filename", "sample_shape", "sample_count", "domain_count", "class_count"),
     [

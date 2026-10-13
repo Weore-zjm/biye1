@@ -8,7 +8,7 @@ import torch
 from torch import nn
 from torch.autograd import Function
 
-from models.cnn import CNN1DBackbone
+from models.cnn import CNN1DBackbone, use_source_batch_norm
 
 
 class _GradientReversalFunction(Function):
@@ -59,7 +59,14 @@ class CNNDANN(nn.Module):
     ):
         super().__init__()
         self.backbone = CNN1DBackbone(num_features, feature_dim, dropout)
-        self.class_classifier = nn.Linear(feature_dim, num_classes)
+        # 两层 FC 分类头，输出层保持未经激活的类别 logit。
+        self.class_classifier = nn.Sequential(
+            nn.Linear(feature_dim, 64),
+            nn.BatchNorm1d(64),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(64, num_classes),
+        )
         self.grl = GradientReversal(0.0)
         self.domain_classifier = nn.Sequential(
             nn.Linear(feature_dim, 64),
@@ -67,6 +74,7 @@ class CNNDANN(nn.Module):
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(64, 32),
+            nn.BatchNorm1d(32),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(32, 1),
@@ -79,6 +87,21 @@ class CNNDANN(nn.Module):
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
         return self.backbone(x)
+
+    def forward_domains(self, source_x: torch.Tensor, target_x: torch.Tensor):
+        """骨干统计只由源域更新，两域特征共同经过一次域头。"""
+
+        source_features = self.extract_features(source_x)
+        # 目标域训练和推理都使用源域运行统计，极端值不会写入骨干 BN。
+        with use_source_batch_norm(self.backbone):
+            target_features = self.extract_features(target_x)
+        source_class_logits = self.class_classifier(source_features)
+        mixed_features = torch.cat([source_features, target_features], dim=0)
+        mixed_domain_logits = self.domain_classifier(self.grl(mixed_features))
+        source_domain_logits, target_domain_logits = torch.split(
+            mixed_domain_logits, [len(source_x), len(target_x)], dim=0
+        )
+        return source_class_logits, source_domain_logits, target_domain_logits
 
     def forward(self, x: torch.Tensor, return_features: bool = False):
         features = self.extract_features(x)

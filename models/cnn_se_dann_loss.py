@@ -38,7 +38,14 @@ class CNNSEDANNLoss(nn.Module):
             dropout=dropout,
             se_reduction=se_reduction,
         )
-        self.class_classifier = nn.Linear(feature_dim, num_classes)
+        # 分类头使用原始特征，经两层 FC 和一层 BN 输出类别 logit。
+        self.class_classifier = nn.Sequential(
+            nn.Linear(feature_dim, 64),
+            nn.BatchNorm1d(64),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(64, num_classes),
+        )
         self.multilinear_map = MultiLinearMap()
         self.grl = GradientReversal(0.0)
 
@@ -50,6 +57,7 @@ class CNNSEDANNLoss(nn.Module):
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(64, 32),
+            nn.BatchNorm1d(32),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(32, 1),

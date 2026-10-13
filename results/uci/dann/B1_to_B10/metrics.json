@@ -1,0 +1,117 @@
+{
+  "dataset": "uci",
+  "model": "dann",
+  "source_domains": [
+    1
+  ],
+  "target_domain": 10,
+  "best_epoch": 8,
+  "best_source_val_macro_f1": 1.0,
+  "target_metrics": {
+    "accuracy": 0.365,
+    "macro_precision": 0.42728658044947104,
+    "macro_recall": 0.36500000000000005,
+    "macro_f1": 0.34983122578028897,
+    "classification_report": {
+      "Ethanol": {
+        "precision": 0.3035356904603069,
+        "recall": 0.7583333333333333,
+        "f1-score": 0.43353978084802286,
+        "support": 600.0
+      },
+      "Ethylene": {
+        "precision": 0.1863041289023162,
+        "recall": 0.30833333333333335,
+        "f1-score": 0.2322661644695543,
+        "support": 600.0
+      },
+      "Ammonia": {
+        "precision": 0.6926952141057935,
+        "recall": 0.4583333333333333,
+        "f1-score": 0.551654964894684,
+        "support": 600.0
+      },
+      "Acetaldehyde": {
+        "precision": 0.0958904109589041,
+        "recall": 0.023333333333333334,
+        "f1-score": 0.03753351206434316,
+        "support": 600.0
+      },
+      "Acetone": {
+        "precision": 0.7877094972067039,
+        "recall": 0.47,
+        "f1-score": 0.5887265135699373,
+        "support": 600.0
+      },
+      "Toluene": {
+        "precision": 0.4975845410628019,
+        "recall": 0.17166666666666666,
+        "f1-score": 0.2552664188351921,
+        "support": 600.0
+      },
+      "accuracy": 0.365,
+      "macro avg": {
+        "precision": 0.42728658044947104,
+        "recall": 0.36500000000000005,
+        "f1-score": 0.34983122578028897,
+        "support": 3600.0
+      },
+      "weighted avg": {
+        "precision": 0.4272865804494711,
+        "recall": 0.365,
+        "f1-score": 0.3498312257802889,
+        "support": 3600.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        455,
+        47,
+        4,
+        44,
+        1,
+        49
+      ],
+      [
+        330,
+        185,
+        5,
+        37,
+        42,
+        1
+      ],
+      [
+        90,
+        151,
+        275,
+        0,
+        33,
+        51
+      ],
+      [
+        395,
+        188,
+        0,
+        14,
+        0,
+        3
+      ],
+      [
+        197,
+        7,
+        113,
+        1,
+        282,
+        0
+      ],
+      [
+        32,
+        415,
+        0,
+        50,
+        0,
+        103
+      ]
+    ]
+  }
+}

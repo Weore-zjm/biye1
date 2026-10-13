@@ -34,6 +34,7 @@ from utils.common import (
     set_seed,
     split_source_data,
     upsert_protocol_summary,
+    validate_domain_split,
 )
 from utils.metrics import classification_metrics, predict_loader, validate_source
 from utils.scaler import fit_source_scaler
@@ -73,6 +74,7 @@ def run_cnn_se(config: dict) -> dict:
     dataset_name = str(config["dataset"])
     source_domains = [int(value) for value in config["source_domains"]]
     target_domain = int(config["target_domain"])
+    validate_domain_split(source_domains, target_domain)
     seed = int(config.get("seed", 42))
     epochs = int(config.get("epochs", 50))
     if epochs < 1:

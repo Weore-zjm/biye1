@@ -5,6 +5,7 @@ from __future__ import annotations
 import torch
 from torch import nn
 
+from models.cnn import use_source_batch_norm
 from models.cnn_dann import GradientReversal, grl_schedule
 from models.cnn_se import CNNSEBackbone
 
@@ -27,7 +28,14 @@ class CNNSEDANN(nn.Module):
             dropout=dropout,
             se_reduction=se_reduction,
         )
-        self.class_classifier = nn.Linear(feature_dim, num_classes)
+        # 两层 FC 分类头与其他模型一致，隐藏层使用 BN。
+        self.class_classifier = nn.Sequential(
+            nn.Linear(feature_dim, 64),
+            nn.BatchNorm1d(64),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(64, num_classes),
+        )
         self.grl = GradientReversal(0.0)
         self.domain_classifier = nn.Sequential(
             nn.Linear(feature_dim, 64),
@@ -35,6 +43,7 @@ class CNNSEDANN(nn.Module):
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(64, 32),
+            nn.BatchNorm1d(32),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(32, 1),
@@ -49,6 +58,21 @@ class CNNSEDANN(nn.Module):
         """提取加入通道注意力后的64维特征。"""
 
         return self.backbone(x)
+
+    def forward_domains(self, source_x: torch.Tensor, target_x: torch.Tensor):
+        """SE 骨干统计只由源域更新，两域共同经过一次域头。"""
+
+        source_features = self.extract_features(source_x)
+        # 目标域训练和推理都使用源域运行统计，SE 和 Dropout 模式保持不变。
+        with use_source_batch_norm(self.backbone):
+            target_features = self.extract_features(target_x)
+        source_class_logits = self.class_classifier(source_features)
+        mixed_features = torch.cat([source_features, target_features], dim=0)
+        mixed_domain_logits = self.domain_classifier(self.grl(mixed_features))
+        source_domain_logits, target_domain_logits = torch.split(
+            mixed_domain_logits, [len(source_x), len(target_x)], dim=0
+        )
+        return source_class_logits, source_domain_logits, target_domain_logits
 
     def forward(self, x: torch.Tensor, return_features: bool = False):
         features = self.extract_features(x)

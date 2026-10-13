@@ -1,0 +1,161 @@
+﻿sample_id,domain,true_index,true_label,predicted_index,predicted_label
+B3_GCO_F010_R1,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F010_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F010_R3,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F010_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F020_R1,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F020_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F020_R3,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F020_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F030_R1,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F030_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F030_R3,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F030_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F040_R1,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F040_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F040_R3,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F040_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F050_R1,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F050_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F050_R3,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F050_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F060_R1,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F060_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F060_R3,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F060_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F070_R1,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F070_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F070_R3,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F070_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F080_R1,3,0,Carbon monoxide,2,Ethylene
+B3_GCO_F080_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F080_R3,3,0,Carbon monoxide,2,Ethylene
+B3_GCO_F080_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F090_R1,3,0,Carbon monoxide,2,Ethylene
+B3_GCO_F090_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F090_R3,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F090_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F100_R1,3,0,Carbon monoxide,2,Ethylene
+B3_GCO_F100_R2,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F100_R3,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GCO_F100_R4,3,0,Carbon monoxide,0,Carbon monoxide
+B3_GEa_F010_R1,3,1,Ethanol,2,Ethylene
+B3_GEa_F010_R2,3,1,Ethanol,2,Ethylene
+B3_GEa_F010_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F010_R4,3,1,Ethanol,0,Carbon monoxide
+B3_GEa_F020_R1,3,1,Ethanol,1,Ethanol
+B3_GEa_F020_R2,3,1,Ethanol,1,Ethanol
+B3_GEa_F020_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F020_R4,3,1,Ethanol,1,Ethanol
+B3_GEa_F030_R1,3,1,Ethanol,1,Ethanol
+B3_GEa_F030_R2,3,1,Ethanol,1,Ethanol
+B3_GEa_F030_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F030_R4,3,1,Ethanol,1,Ethanol
+B3_GEa_F040_R1,3,1,Ethanol,1,Ethanol
+B3_GEa_F040_R2,3,1,Ethanol,1,Ethanol
+B3_GEa_F040_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F040_R4,3,1,Ethanol,1,Ethanol
+B3_GEa_F050_R1,3,1,Ethanol,2,Ethylene
+B3_GEa_F050_R2,3,1,Ethanol,1,Ethanol
+B3_GEa_F050_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F050_R4,3,1,Ethanol,1,Ethanol
+B3_GEa_F060_R1,3,1,Ethanol,1,Ethanol
+B3_GEa_F060_R2,3,1,Ethanol,1,Ethanol
+B3_GEa_F060_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F060_R4,3,1,Ethanol,1,Ethanol
+B3_GEa_F070_R1,3,1,Ethanol,1,Ethanol
+B3_GEa_F070_R2,3,1,Ethanol,1,Ethanol
+B3_GEa_F070_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F070_R4,3,1,Ethanol,1,Ethanol
+B3_GEa_F080_R1,3,1,Ethanol,1,Ethanol
+B3_GEa_F080_R2,3,1,Ethanol,1,Ethanol
+B3_GEa_F080_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F080_R4,3,1,Ethanol,1,Ethanol
+B3_GEa_F090_R1,3,1,Ethanol,1,Ethanol
+B3_GEa_F090_R2,3,1,Ethanol,1,Ethanol
+B3_GEa_F090_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F090_R4,3,1,Ethanol,1,Ethanol
+B3_GEa_F100_R1,3,1,Ethanol,1,Ethanol
+B3_GEa_F100_R2,3,1,Ethanol,1,Ethanol
+B3_GEa_F100_R3,3,1,Ethanol,1,Ethanol
+B3_GEa_F100_R4,3,1,Ethanol,1,Ethanol
+B3_GEy_F010_R1,3,2,Ethylene,1,Ethanol
+B3_GEy_F010_R2,3,2,Ethylene,1,Ethanol
+B3_GEy_F010_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F010_R4,3,2,Ethylene,2,Ethylene
+B3_GEy_F020_R1,3,2,Ethylene,1,Ethanol
+B3_GEy_F020_R2,3,2,Ethylene,3,Methane
+B3_GEy_F020_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F020_R4,3,2,Ethylene,2,Ethylene
+B3_GEy_F030_R1,3,2,Ethylene,2,Ethylene
+B3_GEy_F030_R2,3,2,Ethylene,3,Methane
+B3_GEy_F030_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F030_R4,3,2,Ethylene,2,Ethylene
+B3_GEy_F040_R1,3,2,Ethylene,2,Ethylene
+B3_GEy_F040_R2,3,2,Ethylene,3,Methane
+B3_GEy_F040_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F040_R4,3,2,Ethylene,2,Ethylene
+B3_GEy_F050_R1,3,2,Ethylene,2,Ethylene
+B3_GEy_F050_R2,3,2,Ethylene,3,Methane
+B3_GEy_F050_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F050_R4,3,2,Ethylene,2,Ethylene
+B3_GEy_F060_R1,3,2,Ethylene,1,Ethanol
+B3_GEy_F060_R2,3,2,Ethylene,3,Methane
+B3_GEy_F060_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F060_R4,3,2,Ethylene,2,Ethylene
+B3_GEy_F070_R1,3,2,Ethylene,2,Ethylene
+B3_GEy_F070_R2,3,2,Ethylene,3,Methane
+B3_GEy_F070_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F070_R4,3,2,Ethylene,2,Ethylene
+B3_GEy_F080_R1,3,2,Ethylene,2,Ethylene
+B3_GEy_F080_R2,3,2,Ethylene,3,Methane
+B3_GEy_F080_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F080_R4,3,2,Ethylene,2,Ethylene
+B3_GEy_F090_R1,3,2,Ethylene,2,Ethylene
+B3_GEy_F090_R2,3,2,Ethylene,3,Methane
+B3_GEy_F090_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F090_R4,3,2,Ethylene,2,Ethylene
+B3_GEy_F100_R1,3,2,Ethylene,2,Ethylene
+B3_GEy_F100_R2,3,2,Ethylene,3,Methane
+B3_GEy_F100_R3,3,2,Ethylene,2,Ethylene
+B3_GEy_F100_R4,3,2,Ethylene,2,Ethylene
+B3_GMe_F010_R1,3,3,Methane,3,Methane
+B3_GMe_F010_R2,3,3,Methane,3,Methane
+B3_GMe_F010_R3,3,3,Methane,3,Methane
+B3_GMe_F010_R4,3,3,Methane,3,Methane
+B3_GMe_F020_R1,3,3,Methane,3,Methane
+B3_GMe_F020_R2,3,3,Methane,3,Methane
+B3_GMe_F020_R3,3,3,Methane,3,Methane
+B3_GMe_F020_R4,3,3,Methane,3,Methane
+B3_GMe_F030_R1,3,3,Methane,3,Methane
+B3_GMe_F030_R2,3,3,Methane,3,Methane
+B3_GMe_F030_R3,3,3,Methane,3,Methane
+B3_GMe_F030_R4,3,3,Methane,3,Methane
+B3_GMe_F040_R1,3,3,Methane,3,Methane
+B3_GMe_F040_R2,3,3,Methane,3,Methane
+B3_GMe_F040_R3,3,3,Methane,3,Methane
+B3_GMe_F040_R4,3,3,Methane,3,Methane
+B3_GMe_F050_R1,3,3,Methane,3,Methane
+B3_GMe_F050_R2,3,3,Methane,3,Methane
+B3_GMe_F050_R3,3,3,Methane,3,Methane
+B3_GMe_F050_R4,3,3,Methane,3,Methane
+B3_GMe_F060_R1,3,3,Methane,3,Methane
+B3_GMe_F060_R2,3,3,Methane,3,Methane
+B3_GMe_F060_R3,3,3,Methane,3,Methane
+B3_GMe_F060_R4,3,3,Methane,3,Methane
+B3_GMe_F070_R1,3,3,Methane,3,Methane
+B3_GMe_F070_R2,3,3,Methane,3,Methane
+B3_GMe_F070_R3,3,3,Methane,3,Methane
+B3_GMe_F070_R4,3,3,Methane,3,Methane
+B3_GMe_F080_R1,3,3,Methane,3,Methane
+B3_GMe_F080_R2,3,3,Methane,3,Methane
+B3_GMe_F080_R3,3,3,Methane,3,Methane
+B3_GMe_F080_R4,3,3,Methane,3,Methane
+B3_GMe_F090_R1,3,3,Methane,3,Methane
+B3_GMe_F090_R2,3,3,Methane,3,Methane
+B3_GMe_F090_R3,3,3,Methane,3,Methane
+B3_GMe_F090_R4,3,3,Methane,3,Methane
+B3_GMe_F100_R1,3,3,Methane,3,Methane
+B3_GMe_F100_R2,3,3,Methane,3,Methane
+B3_GMe_F100_R3,3,3,Methane,3,Methane
+B3_GMe_F100_R4,3,3,Methane,3,Methane

@@ -171,6 +171,73 @@ def test_protocol_series_rejects_ambiguous_source_variants():
         prepare_protocol_series(summary, "accuracy", "demo")
 
 
+@pytest.mark.parametrize(
+    "protocol,expected_targets",
+    [
+        ("uci_setting1", list(range(2, 11))),
+        ("uci_setting2", list(range(3, 11))),
+        ("twin_setting3", list(range(2, 6))),
+    ],
+)
+def test_official_protocol_figures_fill_completely_missing_targets(
+    protocol, expected_targets, monkeypatch, tmp_path
+):
+    """官方入口读取完整协议轴，所有模型都缺失的中间批次也要断线。"""
+
+    observed_targets = [expected_targets[0], expected_targets[2]]
+    summary = pd.DataFrame(
+        [{"protocol": protocol, "model": "cnn", "target_domain": target,
+          "accuracy": 0.6, "macro_f1": 0.5} for target in observed_targets]
+    )
+    csv_path = tmp_path / f"{protocol}.csv"
+    summary.to_csv(csv_path, index=False)
+    captured = []
+
+    def capture_plot(table, output_dir, protocol_name, target_domains=None):
+        """保留官方配置读取路径，只检查最终传给绘图的数据。"""
+
+        targets, series = prepare_protocol_series(table, "accuracy", protocol_name, target_domains)
+        captured.append((targets, series))
+        return output_dir / "accuracy.png", output_dir / "f1.png"
+
+    monkeypatch.setattr(figure_script, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(figure_script, "plot_protocol_comparisons", capture_plot)
+    figure_script.generate_protocol_figures(csv_path)
+    targets, series = captured[0]
+    assert targets == expected_targets
+    assert np.isnan(series["cnn"][1])
+    assert series["cnn"][0] == pytest.approx(0.6)
+    assert series["cnn"][2] == pytest.approx(0.6)
+
+
+def test_protocol_axis_keeps_extra_targets_and_draws_nan_gap(monkeypatch, tmp_path):
+    """补齐完整轴不丢弃额外记录，绘出的线本身包含缺失 NaN。"""
+
+    import utils.visualization as visualization
+
+    summary = pd.DataFrame(
+        [{"model": "cnn", "target_domain": target, "accuracy": 0.6, "macro_f1": 0.5}
+         for target in [2, 4, 10]]
+    )
+    targets, series = prepare_protocol_series(summary, "accuracy", target_domains=[2, 3, 4])
+    assert targets == [2, 3, 4, 10]
+    assert np.isnan(series["cnn"][1])
+    rendered_lines = []
+    original_save = visualization._save_figure
+
+    def capture_save(fig, output_path):
+        """同时核对实际 Matplotlib 曲线与输出文件。"""
+
+        rendered_lines.append(fig.axes[0].lines[0].get_ydata().copy())
+        original_save(fig, output_path)
+
+    monkeypatch.setattr(visualization, "_save_figure", capture_save)
+    outputs = plot_protocol_comparisons(summary, tmp_path, target_domains=[2, 3, 4])
+    assert len(rendered_lines) == 2
+    assert all(np.isnan(values[1]) for values in rendered_lines)
+    assert all(path.stat().st_size > 0 for path in outputs)
+
+
 def test_se_weights_are_detected_aggregated_and_plotted(tmp_path):
     """三个 SELayer 应被动态发现，并输出32、64、128维的有效权重。"""
 

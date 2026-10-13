@@ -242,6 +242,16 @@ def parse_domain(value: str | int) -> int:
     return domain
 
 
+def validate_domain_split(source_domains: Sequence[int], target_domain: int) -> None:
+    """拒绝把目标域同时作为有标签源域，避免训练与评估泄漏。"""
+
+    if int(target_domain) in {int(value) for value in source_domains}:
+        raise ValueError(
+            f"源域与目标域不能重叠：目标域 B{target_domain} 已包含在源域中，"
+            "请修改 --source 或 --target"
+        )
+
+
 def learning_rate_factor(
     progress: float,
     gamma: float = 10.0,

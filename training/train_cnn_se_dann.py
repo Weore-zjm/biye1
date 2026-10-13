@@ -35,6 +35,7 @@ from utils.common import (
     set_seed,
     split_source_data,
     upsert_protocol_summary,
+    validate_domain_split,
 )
 from utils.metrics import classification_metrics, predict_loader, validate_source
 from utils.scaler import fit_source_scaler
@@ -104,8 +105,9 @@ def train_one_epoch(
         target_x = target_x.to(device)
 
         optimizer.zero_grad(set_to_none=True)
-        source_class_logits, source_domain_logits = model(source_x)
-        _, target_domain_logits = model(target_x)
+        source_class_logits, source_domain_logits, target_domain_logits = model.forward_domains(
+            source_x, target_x
+        )
         loss, class_loss, domain_loss = compute_cnn_se_dann_loss(
             source_class_logits,
             source_y,
@@ -148,6 +150,7 @@ def run_cnn_se_dann(config: dict) -> dict:
     dataset_name = str(config["dataset"])
     source_domains = [int(value) for value in config["source_domains"]]
     target_domain = int(config["target_domain"])
+    validate_domain_split(source_domains, target_domain)
     seed = int(config.get("seed", 42))
     epochs = int(config.get("epochs", 50))
     if epochs < 1:

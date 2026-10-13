@@ -23,6 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from models.cnn import use_source_batch_norm
 from models.cnn_se_dann_loss import CNNSEDANNLoss, grl_schedule
 from utils.common import (
     CACHE_PATHS,
@@ -39,6 +40,7 @@ from utils.common import (
     set_seed,
     split_source_data,
     upsert_protocol_summary,
+    validate_domain_split,
 )
 from utils.metrics import classification_metrics, predict_loader, validate_source
 from utils.scaler import fit_source_scaler
@@ -641,9 +643,13 @@ def compute_scheme_a_loss(
     """计算 CE、RCCA 和 RSP；接口不接收目标域气体标签。"""
 
     source_raw = model.extract_features(source_x)
-    target_raw = model.extract_features(target_x)
+    # 目标域使用源域运行统计且保留梯度，避免把极端目标特征写入学生 BN。
+    with use_source_batch_norm(model.backbone):
+        target_raw = model.extract_features(target_x)
     source_logits = model.classify_features(source_raw)
-    target_logits = model.classify_features(target_raw)
+    # 学生目标分类只复用源域统计；EMA 已处于评估模式，不更新任何 BN。
+    with use_source_batch_norm(model.class_classifier):
+        target_logits = model.classify_features(target_raw)
     source_features = model.normalize_features(source_raw)
     target_features = model.normalize_features(target_raw)
 
@@ -830,27 +836,38 @@ def train_one_epoch(
     }
 
 
-def _checkpoint_reference_payload(state: SchemeATrainingState) -> dict:
-    """把 EMA 与来源统计转为可持久化的 CPU 数据。"""
+def _checkpoint_reference_payload(
+    state: SchemeATrainingState,
+    source_reference_loader,
+    device: torch.device,
+    settings: SchemeASettings,
+) -> dict:
+    """在 EMA 副本上重建参照量，使保存的参数和几何统计一致。"""
 
-    statistics = state.statistics
+    if not state.initialized:
+        raise RuntimeError("方案A尚未启用，不能保存最终最佳权重")
+    # 不同步或修改在线 EMA；副本的参数与 BN 缓冲就是本次快照的坐标系。
+    snapshot_reference = create_reference_model(state.reference_model)
+    cuda_devices = (
+        [device.index if device.index is not None else torch.cuda.current_device()]
+        if device.type == "cuda"
+        else []
+    )
+    # 加载器迭代也可能消耗随机数，保存快照不能改变后续训练的随机序列。
+    with torch.random.fork_rng(devices=cuda_devices):
+        statistics = build_source_reference_statistics(
+            snapshot_reference, source_reference_loader, device, settings
+        )
     return {
-        "reference_initialized": state.initialized,
-        "reference_model_state": (
-            {
-                name: value.detach().cpu()
-                for name, value in state.reference_model.state_dict().items()
-            }
-            if state.initialized
-            else None
-        ),
-        "source_prototypes": (
-            statistics.prototypes.detach().cpu() if statistics is not None else None
-        ),
-        "source_radii": statistics.radii.detach().cpu() if statistics is not None else None,
-        "active_source_classes": (
-            statistics.active_classes.detach().cpu() if statistics is not None else None
-        ),
+        "reference_initialized": True,
+        "reference_statistics_global_step": state.global_step,
+        "reference_model_state": {
+            name: value.detach().cpu().clone()
+            for name, value in snapshot_reference.state_dict().items()
+        },
+        "source_prototypes": statistics.prototypes.detach().cpu().clone(),
+        "source_radii": statistics.radii.detach().cpu().clone(),
+        "active_source_classes": statistics.active_classes.detach().cpu().clone(),
     }
 
 
@@ -862,6 +879,7 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
     dataset_name = str(config["dataset"])
     source_domains = [int(value) for value in config["source_domains"]]
     target_domain = int(config["target_domain"])
+    validate_domain_split(source_domains, target_domain)
     seed = int(config.get("seed", 42))
     epochs = int(config.get("epochs", 50))
     if epochs < 1:
@@ -1008,6 +1026,10 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
             f"学习率={row['learning_rate']:.6f}"
         )
 
+        # 纯 CE 热身轮次只记录指标，不选择最佳权重，也不累计早停次数。
+        # 混合轮次只要已实际执行方案A损失的优化步骤，就允许参与选择。
+        if not train_stats["warmup_complete"]:
+            continue
         if val_stats["macro_f1"] > best_f1:
             best_f1 = val_stats["macro_f1"]
             best_epoch = epoch + 1
@@ -1022,7 +1044,10 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
                     "best_source_val_macro_f1": best_f1,
                     "global_step": state.global_step,
                     "reference_snapshot_from_best_student": False,
-                    **_checkpoint_reference_payload(state),
+                    "selection_phase": "scheme_a",
+                    **_checkpoint_reference_payload(
+                        state, source_reference_loader, device, settings
+                    ),
                 },
                 checkpoint_path,
             )
@@ -1032,32 +1057,11 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
                 print(f"源域验证F1连续{patience}轮没有提升，提前停止")
                 break
 
+    if best_epoch == 0:
+        # 不读取目录中上次运行遗留的 best.pt，也不退回纯 CE 权重。
+        raise RuntimeError("本次训练没有选出方案A启用后的有效最佳权重")
     checkpoint = torch.load(checkpoint_path, map_location=device)
     model.load_state_dict(checkpoint["model_state"])
-    if checkpoint["reference_model_state"] is None:
-        # 最佳轮次可能出现在热身阶段；此时补存该最佳学生的只读参照快照，
-        # 但明确标记它不是训练期间已经启用的 EMA，避免混淆实验含义。
-        snapshot_reference = create_reference_model(model).to(device)
-        initialize_reference_model(model, snapshot_reference)
-        snapshot_statistics = build_source_reference_statistics(
-            snapshot_reference,
-            source_reference_loader,
-            device,
-            settings,
-        )
-        checkpoint.update(
-            {
-                "reference_model_state": {
-                    name: value.detach().cpu()
-                    for name, value in snapshot_reference.state_dict().items()
-                },
-                "source_prototypes": snapshot_statistics.prototypes.detach().cpu(),
-                "source_radii": snapshot_statistics.radii.detach().cpu(),
-                "active_source_classes": snapshot_statistics.active_classes.detach().cpu(),
-                "reference_snapshot_from_best_student": True,
-            }
-        )
-        torch.save(checkpoint, checkpoint_path)
     y_true, y_pred, features = predict_loader(model, target_eval_loader, device)
     target_metrics = classification_metrics(y_true, y_pred, data.label_names)
 

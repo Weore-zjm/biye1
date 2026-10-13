@@ -471,6 +471,7 @@ def prepare_protocol_series(
     summary: pd.DataFrame,
     metric: str,
     protocol: str | None = None,
+    target_domains: Sequence[int] | None = None,
 ) -> tuple[list, OrderedDict[str, list[float]]]:
     """整理协议折线数据，并使用 NaN 明确保留缺失目标批次。"""
 
@@ -498,7 +499,12 @@ def prepare_protocol_series(
             f"{ambiguous_pairs}。请先筛选要比较的实验，避免静默覆盖。"
         )
     table = table.drop_duplicates(subset=["model", "target_domain"], keep="last")
-    targets = sorted(table["target_domain"].dropna().unique().tolist(), key=_target_sort_key)
+    observed_targets = table["target_domain"].dropna().unique().tolist()
+    # 官方协议提供完整批次轴；所有模型都没有某批次结果时也保留空位。
+    targets = sorted(
+        set(observed_targets).union(target_domains if target_domains is not None else []),
+        key=_target_sort_key,
+    )
     models = table["model"].astype(str).drop_duplicates().tolist()
     series: OrderedDict[str, list[float]] = OrderedDict()
     for model_name in models:
@@ -516,6 +522,7 @@ def plot_protocol_comparisons(
     summary: pd.DataFrame,
     output_dir: str | Path,
     protocol: str | None = None,
+    target_domains: Sequence[int] | None = None,
 ) -> tuple[Path, Path]:
     """根据协议汇总表绘制 Accuracy 和 Macro-F1 跨目标批次折线图。"""
 
@@ -531,7 +538,7 @@ def plot_protocol_comparisons(
         ("accuracy", "各目标批次 Accuracy 对比", "accuracy_comparison.png"),
         ("macro_f1", "各目标批次 Macro-F1 对比", "macro_f1_comparison.png"),
     ):
-        targets, series = prepare_protocol_series(summary, metric, protocol)
+        targets, series = prepare_protocol_series(summary, metric, protocol, target_domains)
         with plt.rc_context({"axes.grid": True, "grid.alpha": 0.25}):
             fig, ax = plt.subplots(figsize=(10, 5.5), layout="constrained")
             for model_index, (model_name, values) in enumerate(series.items()):

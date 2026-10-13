@@ -5,7 +5,7 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-from models.cnn import CNN1DBackbone
+from models.cnn import CNN1DBackbone, use_source_batch_norm
 from models.cnn_dann import GradientReversal, grl_schedule
 
 
@@ -46,7 +46,14 @@ class CNNCDAN(nn.Module):
         self.num_classes = num_classes
         self.feature_dim = feature_dim
         self.backbone = CNN1DBackbone(num_features, feature_dim, dropout)
-        self.class_classifier = nn.Linear(feature_dim, num_classes)
+        # 分类头使用两层 FC 和一层 BN，保持类别概率接口不变。
+        self.class_classifier = nn.Sequential(
+            nn.Linear(feature_dim, 64),
+            nn.BatchNorm1d(64),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(64, num_classes),
+        )
         self.multilinear_map = MultiLinearMap()
         self.grl = GradientReversal(0.0)
 
@@ -58,6 +65,7 @@ class CNNCDAN(nn.Module):
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(64, 32),
+            nn.BatchNorm1d(32),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(32, 1),
@@ -83,6 +91,26 @@ class CNNCDAN(nn.Module):
         # 按作者实现，条件映射使用停止梯度后的类别概率。
         class_probabilities = torch.softmax(class_logits, dim=1).detach()
         return self.multilinear_map(features, class_probabilities)
+
+    def forward_domains(self, source_x: torch.Tensor, target_x: torch.Tensor):
+        """骨干统计只由源域更新，两域条件表示共同经过一次域头。"""
+
+        source_features = self.extract_features(source_x)
+        # 目标域前向保留梯度，只禁止更新骨干 BN 的运行统计。
+        with use_source_batch_norm(self.backbone):
+            target_features = self.extract_features(target_x)
+        source_class_logits = self.class_classifier(source_features)
+        # 目标分类复用源域统计，避免新分类头 BN 再次混入目标域统计。
+        with use_source_batch_norm(self.class_classifier):
+            target_class_logits = self.class_classifier(target_features)
+        source_conditioned = self.conditional_features(source_features, source_class_logits)
+        target_conditioned = self.conditional_features(target_features, target_class_logits)
+        mixed_conditioned = torch.cat([source_conditioned, target_conditioned], dim=0)
+        mixed_domain_logits = self.domain_classifier(self.grl(mixed_conditioned))
+        source_domain_logits, target_domain_logits = torch.split(
+            mixed_domain_logits, [len(source_x), len(target_x)], dim=0
+        )
+        return source_class_logits, source_domain_logits, target_domain_logits
 
     def forward(self, x: torch.Tensor, return_features: bool = False):
         features = self.extract_features(x)

@@ -33,6 +33,8 @@ from utils.common import (
     select_domains,
     set_seed,
     split_source_data,
+    upsert_protocol_summary,
+    validate_domain_split,
 )
 from utils.metrics import classification_metrics, predict_loader, validate_source
 from utils.scaler import fit_source_scaler
@@ -72,6 +74,7 @@ def run_cnn(config: dict) -> dict:
     dataset_name = str(config["dataset"])
     source_domains = [int(value) for value in config["source_domains"]]
     target_domain = int(config["target_domain"])
+    validate_domain_split(source_domains, target_domain)
     seed = int(config.get("seed", 42))
     epochs = int(config.get("epochs", 50))
     if epochs < 1:
@@ -280,7 +283,9 @@ def main() -> None:
     config = load_config(args.config)
     config["source_domains"] = [parse_domain(value) for value in args.source]
     config["target_domain"] = parse_domain(args.target)
-    run_cnn(_apply_optional_overrides(config, args))
+    config = _apply_optional_overrides(config, args)
+    result = run_cnn(config)
+    upsert_protocol_summary(config, result)
 
 
 if __name__ == "__main__":

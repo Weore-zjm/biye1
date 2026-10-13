@@ -1,0 +1,81 @@
+{
+  "dataset": "twin",
+  "model": "cnn_se_dann",
+  "source_domains": [
+    1
+  ],
+  "target_domain": 2,
+  "best_epoch": 10,
+  "best_source_val_macro_f1": 1.0,
+  "target_metrics": {
+    "accuracy": 0.98125,
+    "macro_precision": 0.9819976771196284,
+    "macro_recall": 0.98125,
+    "macro_f1": 0.9810757595310441,
+    "classification_report": {
+      "Carbon monoxide": {
+        "precision": 0.9523809523809523,
+        "recall": 1.0,
+        "f1-score": 0.975609756097561,
+        "support": 40.0
+      },
+      "Ethanol": {
+        "precision": 1.0,
+        "recall": 0.925,
+        "f1-score": 0.961038961038961,
+        "support": 40.0
+      },
+      "Ethylene": {
+        "precision": 0.975609756097561,
+        "recall": 1.0,
+        "f1-score": 0.9876543209876543,
+        "support": 40.0
+      },
+      "Methane": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 40.0
+      },
+      "accuracy": 0.98125,
+      "macro avg": {
+        "precision": 0.9819976771196284,
+        "recall": 0.98125,
+        "f1-score": 0.9810757595310441,
+        "support": 160.0
+      },
+      "weighted avg": {
+        "precision": 0.9819976771196284,
+        "recall": 0.98125,
+        "f1-score": 0.9810757595310442,
+        "support": 160.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        40,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        37,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        40,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        40
+      ]
+    ]
+  }
+}

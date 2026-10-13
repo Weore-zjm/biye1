@@ -22,6 +22,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from utils.common import (
     CACHE_PATHS,
+    load_config,
     load_json,
     load_prepared,
     load_saved_run,
@@ -417,7 +418,14 @@ def generate_protocol_figures(
     summary = pd.read_csv(summary_path, encoding="utf-8-sig")
     protocol_name = protocol or summary_path.stem
     output_dir = PROJECT_ROOT / "results" / "protocol_figures" / protocol_name
-    return plot_protocol_comparisons(summary, output_dir, protocol_name)
+    target_domains = None
+    if protocol_name in {"uci_setting1", "uci_setting2", "twin_setting3"}:
+        # 从实际协议配置补齐批次，而不是根据已有 CSV 猜测完整实验范围。
+        protocol_config = load_config(Path("configs") / f"{protocol_name}.yaml")
+        target_domains = [int(value) for value in protocol_config["target_domains"]]
+    return plot_protocol_comparisons(
+        summary, output_dir, protocol_name, target_domains=target_domains
+    )
 
 
 def _find_existing_result_dirs() -> list[Path]:

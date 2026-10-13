@@ -1,6 +1,10 @@
 # CNN、DANN、CDAN、SELayer 与方案A损失电子鼻漂移补偿项目
 
-这是一个适合继续修改为毕业设计的基础项目。项目包含普通 CNN、基础 DANN、基础 CDAN、两个独立的 SELayer 消融基线，以及单独的方案A候选损失实验。方案A尚未经过完整实验验证，不能预先表述为有效改进。
+这是一个使用 PyTorch 2.1 的电子鼻无监督漂移补偿实验项目，运行环境为 `breath_ai`。本机工作目录为 `E:\Anaconda_test\graduation`；克隆到其他目录后，在自己的项目根目录执行命令即可。项目包含普通 CNN、基础 DANN、基础 CDAN、两个独立的 SELayer 消融基线，以及单独的方案A候选损失实验。
+
+最终目标是提高漂移目标域的气体识别 Accuracy 和 Macro-F1；源域验证用于选择权重，不代替目标域效果。方案A及新增 FC/BN 网络头均需要公平对照验证，不能预先表述为有效改进。
+
+当前六个模型统一使用“两层 FC＋一层 BN”分类头；四个对抗模型使用“三层 FC＋两层 BN”域判别头。新增网络头改变了权重结构，旧版单层分类头检查点不能直接加载到当前模型；详见第10节。
 
 ## 1. 项目结构
 
@@ -10,6 +14,9 @@ graduation/
 ├─ environment.yml
 ├─ requirements.txt
 ├─ .gitignore
+├─ pytest.ini                   正式测试发现范围和真实数据标记
+├─ docs/
+│  └─ GITEE提交说明.md           提交范围、步骤与复现注意事项
 ├─ configs/
 ├─ models/
 ├─ training/
@@ -19,7 +26,12 @@ graduation/
 ├─ tests/
 ├─ data/
 ├─ checkpoints/
-└─ results/
+├─ results/
+├─ 论文/                        文献与检索资料，不参与训练
+├─ 毕业报告的其他事宜/          毕业材料、模型分析及报告
+├─ skill_inventory/             本地技能清单，不参与训练
+├─ .local/                      本地工作记录归档，不提交
+└─ tmp/                         本地调试与测试临时输出，不提交
 ```
 
 所有 `__init__.py` 都是空文件，仅用于表示对应目录是 Python 包。
@@ -33,7 +45,9 @@ graduation/
 | `README.md` | 说明项目结构、文件作用、运行命令和输出结果。 |
 | `environment.yml` | 记录 `breath_ai` Conda 环境及 PyTorch 2.1 等依赖。 |
 | `requirements.txt` | 使用 pip 检查或安装辅助依赖。 |
-| `.gitignore` | 忽略缓存、训练权重和运行结果。 |
+| `.gitignore` | 排除数据集、本地调试、缓存和敏感配置；权重、结果和毕业材料保留提交范围。 |
+| `pytest.ini` | 默认只发现 `tests/`，避免扫描临时目录；注册 `real_data` 标记。 |
+| `docs/GITEE提交说明.md` | 说明 Gitee 提交范围、Git 检查与后续提交/推送步骤，不自动执行上传。 |
 
 ### `configs/`：实验配置
 
@@ -64,6 +78,38 @@ graduation/
 
 UCI 使用16个传感器，Twin 使用8个传感器，同一个 CNN 均可处理。
 
+### 当前模型结构
+
+| 模型标识 | 模型类 / 文件 | 训练目标 |
+|---|---|---|
+| `cnn` | `CNN1D` / `models/cnn.py` | 源域分类 CE。 |
+| `dann` | `CNNDANN` / `models/cnn_dann.py` | 源域 CE＋基础域对抗损失。 |
+| `cdan` | `CNNCDAN` / `models/cnn_cdan.py` | 源域 CE＋多线性条件域对抗损失，不含熵条件。 |
+| `cnn_se` | `CNNSE` / `models/cnn_se.py` | 带 SE 的源域分类 CE。 |
+| `cnn_se_dann` | `CNNSEDANN` / `models/cnn_se_dann.py` | 带 SE 的源域 CE＋基础域对抗损失。 |
+| `cnn_se_dann_loss` | `CNNSEDANNLoss` / `models/cnn_se_dann_loss.py` | 带 SE 的源域 CE＋RCCA＋RSP（方案A）。 |
+
+共享骨干的通道为 `8 → 32 → 64 → 128`。三层卷积均使用 BN 和 ReLU，前两层使用 MaxPool；全局平均池化得到128维向量后，经 `FC(128→64) → ReLU → Dropout` 得到64维特征。SE 版本在每个卷积 BN 后、ReLU 前插入 SELayer，其他骨干层次不变。
+
+六个模型的分类头统一为：
+
+```text
+64维骨干特征 → FC(64→64) → BN(64) → ReLU → Dropout(0.3)
+             → FC(64→类别数) → 类别 logits
+```
+
+四个对抗模型的域判别头统一为：
+
+```text
+域表示 → FC(输入维度→64) → BN(64) → ReLU → Dropout(0.3)
+       → FC(64→32) → BN(32) → ReLU → Dropout(0.3)
+       → FC(32→1) → 域 logit
+```
+
+FC 层数包含输出层，输出层不加 BN、ReLU 或 Sigmoid；分类 CE 和域二元交叉熵继续接收 logits。DANN/SE-DANN 的域输入为64维，CDAN/方案A的域输入为 `类别数×64`（UCI 为384维，Twin 为256维）。Dropout 概率由配置控制，上图展示默认值。
+
+导出的64维特征仍来自骨干投影，不是新增分类头的隐藏层。SELayer 内部的两层 FC 属于通道权重模块，不属于气体分类器，本次没有修改。
+
 默认训练优化参数为：
 
 ```yaml
@@ -89,9 +135,25 @@ lr_decay_power: 0.75
 | `training/train_cnn_se_dann.py` | CNN+SELayer+DANN 独立完整训练流程，不导入或调用 `train_dann.py`。 |
 | `training/train_cnn_se_dann_loss.py` | 方案A的独立训练流程，包含 CE 热身、EMA、RCCA、RSP、验证、保存和评估。 |
 
-所有训练文件都可以直接运行。原有训练入口保持原来的实现；新增方案A使用独立文件，不调用或修改基础 SE-DANN 训练。DANN、CDAN、SE-DANN和方案A中目标域气体标签均不参加训练或模型选择。
+所有训练文件都可以直接运行，方案A使用独立文件，不调用基础 SE-DANN 训练。DANN、CDAN、SE-DANN和方案A中目标域气体标签均不参加训练或模型选择。六个训练入口都会检查源域和目标域不能重叠，例如 `--source B1 B2 --target B2` 会在读取数据和创建实验目录前报错。
+
+DANN、CDAN、SE-DANN 和方案A保留三层骨干 BN。每步先提取源域特征，由源域训练批次更新骨干运行统计；提取目标域特征时，通过 `models/cnn.py` 中的 `use_source_batch_norm()` 临时让骨干 BN 使用源域运行统计，并在退出后恢复原模式。这个操作保留目标域对抗梯度，不冻结骨干参数或改变 Dropout 模式。
+
+新增分类头 BN 只由源域训练前向更新。CDAN 和方案A需要计算目标类别概率，其目标分类前向也使用 `use_source_batch_norm(class_classifier)`，复用源域运行统计；参考 EMA 模型始终处于评估模式。DANN/SE-DANN 在双域训练接口中只计算源域分类结果。普通 CNN、CNN+SE 只用源域训练，最终评估时所有 BN 使用保存的运行统计。
+
+两域特征（方案A为全局/条件域表示）合并后只执行一次域判别器前向，域头的两层 BN 使用混合批统计；不对源域和目标域分别执行域头 BN。`tests/test_backbone_bn.py` 与 `tests/test_fc_heads.py` 检查骨干及分类头的统计隔离、目标梯度、EMA 同步及异常后的模式恢复。
 
 方案A总目标为 `源域CE + 0.3×RCCA + 0.1×RSP`。前10%训练步骤只使用源域CE，之后使用EMA参考模型产生参考概率、源域类别原型和90%分位类内半径。RCCA表示可靠覆盖控制的条件域对齐，RSP表示半径容忍的类别结构保护；二者属于待实验检验的候选设计，不是已经验证的算法结论。
+
+方案A的纯 CE 热身轮次只记录指标，不参与最终最佳权重选择，也不累计早停次数。第一轮实际完成方案A损失优化后，以源域验证 Macro-F1 初始化最佳模型和早停监控；跨越热身边界的混合轮次也符合条件。之后连续 `patience` 轮没有严格提高才停止，`patience: 0` 表示跑满训练。目标域真实标签不参与这一过程。
+
+保存方案A最佳检查点时，会复制当前 EMA，在副本上仅用源域训练子集重新计算原型、半径和有效类别，保证这些参照量与保存的 EMA 参数及 BN 缓冲处于同一坐标状态。`reference_statistics_global_step` 记录快照步数；此操作不改变在线 EMA、训练参照或随机序列。EMA 参数更新及缓冲同步包含新增分类头和域头 BN。不提供断点续训功能。
+
+本次统一网络头没有改变骨干结构、损失公式、GRL、SGD、学习率调度或方案A的热身及最佳权重选择规则。旧权重、指标和汇总表不会因代码修改而自动重写。正式对比应统一使用当前结构重新训练，不能将旧网络头结果混入新结构对比。
+
+公共配置读取顺序为：`configs/base.yaml` → 指定协议 YAML → 命令行覆盖。当前公共默认值为 `seed: 42`、`epochs: 150`、`val_size: 0.2`、`batch_size: 128`、`dropout: 0.3`、`weight_decay: 0.0001`、`device: auto`、`patience: 0`；Twin 协议覆盖为 `batch_size: 20`。
+
+`patience: 0` 跑满指定轮数；例如改成 `patience: 20`，则源域验证 Macro-F1 连续20轮没有严格提高时提前停止。即使跑满，最终评估仍加载验证 F1 最佳权重，不是最后一轮。FC 后的 BN 在训练模式要求每批至少两个样本，正式实验保持 `batch_size ≥ 2`；默认数据加载器在必要时丢弃末尾的单样本训练批次，评估可使用单样本。
 
 方案A主要配置如下，全部可以在 YAML 中修改：
 
@@ -150,6 +212,9 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | `tests/test_training.py` | 检查 DANN/CDAN/SE-DANN 损失和目标标签隔离。 |
 | `tests/test_summary.py` | 检查协议汇总只更新唯一键对应行，其他模型结果保持不变。 |
 | `tests/test_visualization.py` | 检查归一化、分层抽样、PCA/t-SNE、协议缺失点和动态 SE 权重提取。 |
+| `tests/test_backbone_bn.py` | 检查源域骨干统计隔离、目标域梯度和 BN 模式恢复。 |
+| `tests/test_training_regressions.py` | 检查混合域头、GRL 梯度、域重叠拒绝、CSV 更新和方案A权重选择。 |
+| `tests/test_fc_heads.py` | 检查统一 FC/BN 层次、分类头统计、EMA 同步及六个模型的真实 UCI 训练/加载/导出/绘图流程。 |
 
 ### 数据和输出目录
 
@@ -162,6 +227,14 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | `checkpoints/<数据集>/<模型>/<实验>/` | 最佳权重、标准化器和训练配置。 |
 | `results/<数据集>/<模型>/<实验>/` | 指标、预测、特征、训练曲线、两种混淆矩阵、PCA、t-SNE 和适用的 SE 热力图。 |
 | `results/protocol_figures/<协议>/` | 各目标批次 Accuracy 与 Macro-F1 模型对比图。 |
+| `results/protocol_summaries/<协议>.csv` | 按模型和源域→目标域定点更新的指标汇总。 |
+| `checkpoints/README.md` | 权重、标准化器、配置及旧权重兼容说明。 |
+| `results/README.md` | 单组结果、汇总与排障记录说明。 |
+| `results/_diagnostics/` | 已有排障实验保留在提交范围，但不作为正式协议结果。 |
+| `tmp/` | 本地调试脚本和测试临时输出，不是正式权重或指标目录。 |
+| `.local/work_logs/` | 已完成任务的本地记录归档，不参与训练、不提交。 |
+| `论文/`、`毕业报告的其他事宜/` | 文献、损失研究、开题报告与分析材料，不被训练入口自动读取。 |
+| `skill_inventory/` | 本地技能清单和整理记录，不是模型依赖。 |
 
 ## 3. 环境检查
 
@@ -209,6 +282,14 @@ python scripts/run_protocol.py --protocol uci_setting1
 
 如果 VS Code 终端没有激活环境，则使用本文后面的完整 `conda run --no-capture-output -n breath_ai ...` 命令。
 
+如果本机 Conda 启动器提示 `Access is denied`，但环境解释器本身可运行，可在 PowerShell 中直接指定同一环境：
+
+```powershell
+& "E:\Anaconda\envs\breath_ai\python.exe" training/train_dann.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
+这不是换环境，而是直接运行 `breath_ai` 中的 Python；若你的 Conda 安装位置不同，请使用实际解释器路径。
+
 ## 4. 数据预处理命令
 
 只处理 UCI：
@@ -232,6 +313,12 @@ conda run --no-capture-output -n breath_ai python datasets/prepare_data.py --dat
 ```
 
 修改数据处理代码后，如果要强制重建已有缓存，在最后增加 `--force`。
+
+UCI 原文件已经是每样本128个提取好的特征，预处理解析 LibSVM、将类别编号从1～6映射到0～5，按16个传感器、每个8项特征重塑，并保存批次和样本编号；不额外平滑、取对数或裁剪。
+
+Twin 使用前50秒均值作为基线，计算相对响应，主要在50～150秒响应段提取最大值、最小值、均值、标准差、按时间积分的归一化面积、线性斜率、归一化峰值时间和末段恢复残差。积分和斜率使用实际时间戳。
+
+训练时先按源域的“批次×类别”拆分训练/验证集，仅在源域训练子集拟合 `StandardScaler`，再用同一标准化器转换源域验证和目标域。标准化器保存在权重目录中，评估、预测与绘图继续复用。当前缓存为 UCI `[13910,16,8]`（10批、6类）和 Twin `[640,8,8]`（5板、4类）。修改网络头不需要重建缓存；额外稳健变换需另做对照，不能预设会提高目标域成绩。
 
 ## 5. 单组实验：UCI 第1批次到第2批次
 
@@ -278,6 +365,11 @@ conda run --no-capture-output -n breath_ai python training/train_cnn_se_dann_los
 | `--config configs/uci_setting1.yaml` | 使用 UCI 设置1的数据与训练配置。 |
 | `--source B1` | 第1批次作为有标签源域。 |
 | `--target B2` | 第2批次作为需要漂移补偿的目标域。 |
+| `--epochs 150` | 临时覆盖训练轮数，不修改 YAML。 |
+| `--batch-size 128` | 临时覆盖训练批次大小；含 BN 的训练不使用1。 |
+| `--learning-rate 0.01` | 临时覆盖初始学习率。 |
+| `--seed 99` | 临时覆盖随机种子；不会自动保留旧种子的输出。 |
+| `--device cpu` / `--device cuda` | 指定运行设备，默认自动选择。 |
 | `train_cnn.py` | 目标域数据不参加训练，只进行最终测试。 |
 | `train_dann.py` | 目标域输入参加域对抗，但目标域气体标签不参加训练。 |
 | `train_cdan.py` | 目标域输入参加条件域对抗，但目标域气体标签不参加训练。 |
@@ -303,6 +395,8 @@ results/uci/cnn_se_dann_loss/B1_to_B2/
 ```
 
 快速检查完整流程时可在命令末尾增加 `--epochs 1`。
+
+注意：正常命令的一轮检查也会写入相同实验目录和协议 CSV，不要用它覆盖已经完成的正式训练。如需保留多次结果，运行前先复制对应权重、结果目录和汇总表；本项目目前不是多版本实验数据库。
 
 ## 6. 一键运行完整协议
 
@@ -373,6 +467,33 @@ conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --prot
 conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol twin_setting3
 ```
 
+当前 YAML 和协议代码实际运行范围为：
+
+| 协议 | 源域→目标域 | 每个模型的实验数 |
+|---|---|---:|
+| `uci_setting1` | B1→B2、B3……B10 | 9 |
+| `uci_setting2` | B1+B2→B3；B1+B2+B3→B4；……；B1……B9→B10 | 8 |
+| `twin_setting3` | B1→B2、B3、B4、B5 | 4 |
+
+`uci_setting2.yaml` 当前从目标 B3 开始，不包含 B1→B2；上表按实际配置说明，不自动增加实验。全部协议每模型共21组。`--models` 可填写多个标识，例如所有六个模型：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cnn dann cdan cnn_se cnn_se_dann cnn_se_dann_loss
+```
+
+### 协议 CSV 定点更新规则
+
+唯一键是 `protocol + model + source_domains + target_domain`，`seed` 不属于唯一键。CSV 字段为：
+
+```text
+protocol, model, source_domains, target_domain, seed,
+accuracy, macro_precision, macro_recall, macro_f1
+```
+
+例如第一次运行 CNN 和 DANN 的 B1→B2 后，再以 `--seed 99` 运行 CNN：只更新 CNN 的 B1→B2 行，DANN 行不动；CNN 的其他目标批次也不动。新模型/域组合追加行，当前键的旧重复行合并为更新后的一行。每组完成后通过临时文件原子替换 CSV，已完成的批量结果在后续训练中断时保留。
+
+单次训练的 `main()` 与一键协议都会写汇总；评估、预测、特征导出和独立补图不更新汇总指标。汇总更新与权重目录都不是多种子归档，保留多随机种子结果需要自行复制归档。原子替换不等于并发写入锁，请不要同时运行多个进程更新同一协议 CSV。
+
 ## 7. 评估、预测和特征导出
 
 重新评估 UCI B1→B2 的 DANN：
@@ -413,6 +534,8 @@ SELayer 热力图中的32、64、128个通道是 CNN 学到的卷积特征通道
 
 已经完成的单次实验不需要重新训练，可以补画全部图：
 
+前提是权重与当前模型结构兼容，且配置、标准化器、历史和指标文件完整。旧版单层分类头权重不能通过当前代码补画特征图，应使用对应旧代码或重新训练。
+
 ```powershell
 conda run --no-capture-output -n breath_ai python scripts/generate_figures.py --result-dir results/uci/cnn_se/B1_to_B2
 ```
@@ -431,18 +554,36 @@ conda run --no-capture-output -n breath_ai python scripts/generate_figures.py --
 
 PCA、t-SNE 和 SE 图默认最多使用3000个样本。超过上限时按照“批次×气体类别”分层抽样，固定使用实验 seed，并把实际样本与坐标写入 CSV。调试绘图流程时可以临时增加 `--skip-tsne`；正式实验默认生成 t-SNE。
 
-协议对比折线图使用颜色、点形和线型共同区分模型。某模型缺少一个目标批次时，该位置保留为空，不会在缺失点两侧错误连线。
+协议对比折线图使用颜色、点形和线型共同区分模型。官方协议按照 YAML 中的完整目标批次补齐横轴，已有的额外批次也保留。缺失指标使用 `NaN` 留空，即使所有模型都没有 B3、只有 B2 和 B4，也不会跨过 B3 连线。自定义协议不提供完整目标列表时，仍按已有批次绘制。
 
 ## 9. 自动测试
 
 ```powershell
-conda run --no-capture-output -n breath_ai python -m pytest -q
+conda run --no-capture-output -n breath_ai python -m pytest tests -q
 ```
 
-自动测试不会运行完整训练，主要用于确认数据、模型形状、SELayer、GRL、独立损失接口、CSV 定点更新和绘图数据处理。
+自动测试不运行完整150轮协议，主要确认数据、模型形状、SELayer、GRL、损失隔离、CSV 定点更新和绘图。部分集成测试执行少量训练；`test_fc_heads.py` 对六个模型分别执行真实 UCI B1→B2 一轮训练并验证保存、评估、预测、特征导出和绘图，输出位于 pytest 临时目录，不修改正式协议汇总。
 
-## 10. 可视化设计参考
+`pytest.ini` 将默认发现范围限定为 `tests/`，因此在根目录直接运行 `python -m pytest` 也不会扫描 `tmp/` 或毕业材料。真实数据测试使用 `real_data` 标记，缺少相应 NPZ 时会显示跳过；只运行不依赖真实数据的测试：
 
-可视化实现参考以下科学图表可复现性与避免误导原则：
+```powershell
+conda run --no-capture-output -n breath_ai python -m pytest -m "not real_data"
+```
 
-Kassis, T., Agarwal, V., He, Y., Patel, D., & Brueckner, A. M. (2026). *Scientific Agent Skills: A Library of Procedural Knowledge for Research Agents*. arXiv:2609.00065. https://doi.org/10.48550/arXiv.2609.00065
+跳过不等于完成真实数据验证。完整验收前仍需准备数据并运行全部测试。
+
+## 10. 权重兼容与实验边界
+
+新增 FC 分类头和域头第二层 BN 改变了 `state_dict` 的参数名称及层次。当前 `load_saved_run()` 严格加载当前结构，不自动转换旧权重。不要使用 `strict=False` 随意忽略缺失参数后当成已训练模型。
+
+本次代码修改不删除任何旧权重，也不重写既有结果；但以后以相同模型/域组合运行正常训练，会覆盖该目录的 `best.pt`、配置、标准化器、指标、预测和图，并更新对应 CSV 行。需要保留旧实验时，应在运行前归档，不要把不同结构、种子或训练预算的结果混在一起比较。
+
+目标真实标签只用于最终指标与结束后的可视化，不用于训练损失、逐轮最佳权重选择、早停或阈值调节。源域验证 F1 提高、域判别器准确率提高或降维图看起来混合，都不能单独证明漂移补偿有效。论文结论应以统一预处理、训练预算与模型选择规则下的目标域 Accuracy、Macro-F1、多批次及多种子结果为依据。
+
+原始输入特征的极端值并不一定是解析错误；当前数据处理不提供完整异常值质量审计或自动稳健变换。项目也没有 GUI、自动断点续训或多进程汇总锁。图表使用固定种子和分层抽样，协议缺失点不插值；这些是展示与复现措施，不是训练技巧。
+
+## 11. 提交到 Gitee
+
+按当前交付要求：数据集不上传，模型源码、权重、标准化器、结果、论文与毕业材料保留；本地缓存、调试目录、工作记录、编辑器临时文件和密钥排除。数据目录仅保留说明及占位，另一台电脑按 [data/README.md](data/README.md) 获取两套官方数据并重新预处理。
+
+详细步骤见 [Gitee提交说明](docs/GITEE提交说明.md)。本次整理不执行 `git add`、commit、push、远程修改或历史改写；不要把整理后的本地文件误认为已经提交。公开论文和个人材料前检查传播权限及隐私，不擅自使用统一的软件许可证重新授权论文/数据。
