@@ -467,10 +467,19 @@ def build_model(
             dropout=dropout,
             se_reduction=se_reduction,
         )
-    if model_type == "cnn_se_dann_loss":
-        from models.cnn_se_dann_loss import CNNSEDANNLoss
+    if model_type == "cnn_se_dann_rcca_rsp":
+        from models.cnn_se_dann_rcca_rsp import CNNSEDANNRCCARSP
 
-        return CNNSEDANNLoss(
+        return CNNSEDANNRCCARSP(
+            num_classes=num_classes,
+            dropout=dropout,
+            se_reduction=se_reduction,
+            feature_norm_epsilon=feature_norm_epsilon,
+        )
+    if model_type == "cnn_se_cdan_rsp_rcca":
+        from models.cnn_se_cdan_rsp_rcca import CNNSECDANRSPRCCA
+
+        return CNNSECDANRSPRCCA(
             num_classes=num_classes,
             dropout=dropout,
             se_reduction=se_reduction,

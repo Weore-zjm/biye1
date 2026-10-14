@@ -8,7 +8,7 @@ from models.cnn_cdan import CNNCDAN
 from models.cnn_dann import CNNDANN, GradientReversal, grl_schedule
 from models.cnn_se import CNNSE, SELayer
 from models.cnn_se_dann import CNNSEDANN
-from models.cnn_se_dann_loss import CNNSEDANNLoss
+from models.cnn_se_dann_rcca_rsp import CNNSEDANNRCCARSP
 from utils.common import build_model
 
 
@@ -102,7 +102,7 @@ def test_cnn_se_dann_output_shapes():
 
 @pytest.mark.parametrize(
     "model_type",
-    ["cnn_se", "cnn_se_dann", "cnn_se_dann_loss"],
+    ["cnn_se", "cnn_se_dann", "cnn_se_dann_rcca_rsp"],
 )
 def test_build_model_supports_se_variants(model_type):
     """统一加载入口应能够重建全部 SE 模型。"""
@@ -112,10 +112,10 @@ def test_build_model_supports_se_variants(model_type):
 
 
 @pytest.mark.parametrize("sensor_count,class_count", [(16, 6), (8, 4)])
-def test_cnn_se_dann_loss_output_and_condition_shapes(sensor_count, class_count):
-    """方案A模型应兼容两套数据，并构造128乘类别数的域表示。"""
+def test_cnn_se_dann_rcca_rsp_output_and_condition_shapes(sensor_count, class_count):
+    """RCCA+RSP 候选损失模型应兼容两套数据，并构造128乘类别数的域表示。"""
 
-    model = CNNSEDANNLoss(num_classes=class_count, se_reduction=8).eval()
+    model = CNNSEDANNRCCARSP(num_classes=class_count, se_reduction=8).eval()
     x = torch.randn(5, sensor_count, 8)
     with torch.no_grad():
         class_logits, domain_logits, features = model(x, return_features=True)
@@ -129,10 +129,10 @@ def test_cnn_se_dann_loss_output_and_condition_shapes(sensor_count, class_count)
     assert local_features.shape == (5, 128 * class_count)
 
 
-def test_scheme_a_domain_probabilities_stop_gradient():
+def test_rcca_rsp_domain_probabilities_stop_gradient():
     """RCCA 域表示不得通过参考类别概率更新分类分支。"""
 
-    model = CNNSEDANNLoss(num_classes=3)
+    model = CNNSEDANNRCCARSP(num_classes=3)
     features = torch.randn(4, 128, requires_grad=True)
     probability_logits = torch.randn(4, 3, requires_grad=True)
     probabilities = torch.softmax(probability_logits, dim=1)

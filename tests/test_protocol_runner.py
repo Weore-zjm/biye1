@@ -15,7 +15,8 @@ ALL_MODELS = [
     "cdan",
     "cnn_se",
     "cnn_se_dann",
-    "cnn_se_dann_loss",
+    "cnn_se_dann_rcca_rsp",
+    "cnn_se_cdan_rsp_rcca",
 ]
 
 
@@ -36,8 +37,8 @@ def _result(model_name: str, source_domains: list[int], target_domain: int) -> d
     }
 
 
-def test_all_six_models_continue_when_one_plot_temporarily_fails(monkeypatch, tmp_path):
-    """单组补图首次失败时，六模型训练必须继续并在结尾重试。"""
+def test_all_seven_models_continue_when_one_plot_temporarily_fails(monkeypatch, tmp_path):
+    """单组补图首次失败时，七模型训练必须继续并在结尾重试。"""
 
     calls = []
     for model_name in ALL_MODELS:
@@ -51,7 +52,8 @@ def test_all_six_models_continue_when_one_plot_temporarily_fails(monkeypatch, tm
             "cdan": "run_cdan",
             "cnn_se": "run_cnn_se",
             "cnn_se_dann": "run_cnn_se_dann",
-            "cnn_se_dann_loss": "run_cnn_se_dann_loss",
+            "cnn_se_dann_rcca_rsp": "run_cnn_se_dann_rcca_rsp",
+            "cnn_se_cdan_rsp_rcca": "run_cnn_se_cdan_rsp_rcca",
         }[model_name], fake_runner)
 
     monkeypatch.setattr(

@@ -48,9 +48,9 @@ def test_summary_updates_only_matching_model_row(tmp_path):
 
     upsert_protocol_summary(
         {"protocol": "uci_setting1", "seed": 42},
-        _result("cnn_se_dann_loss", 0.75),
+        _result("cnn_se_dann_rcca_rsp", 0.75),
         summary_path,
     )
-    with_scheme_a = pd.read_csv(summary_path, encoding="utf-8-sig")
-    assert len(with_scheme_a) == 3
-    assert set(with_scheme_a["model"]) == {"cnn", "dann", "cnn_se_dann_loss"}
+    with_rcca_rsp = pd.read_csv(summary_path, encoding="utf-8-sig")
+    assert len(with_rcca_rsp) == 3
+    assert set(with_rcca_rsp["model"]) == {"cnn", "dann", "cnn_se_dann_rcca_rsp"}

@@ -1,7 +1,7 @@
 seed: 42
 val_size: 0.2
 batch_size: 128
-epochs: 150
+epochs: 100
 learning_rate: 0.01
 momentum: 0.9
 lr_decay_gamma: 10.0
@@ -11,7 +11,7 @@ dropout: 0.3
 se_reduction: 8
 domain_loss_weight: 0.3
 rsp_loss_weight: 0.1
-loss_warmup_ratio: 0.1
+loss_warmup_ratio: 0.2
 ema_decay: 0.99
 confidence_temperature: 1.0
 reliability_js_temperature: 0.1
@@ -29,6 +29,6 @@ target_rsp_max_weight: 0.25
 feature_norm_epsilon: 1.0e-8
 prototype_radius_floor: 1.0e-4
 num_workers: 0
-patience: 40
+patience: 30
 device: auto
 

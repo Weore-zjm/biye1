@@ -10,11 +10,11 @@ from models.cnn import use_source_batch_norm
 from models.cnn_cdan import CNNCDAN
 from models.cnn_dann import CNNDANN
 from models.cnn_se_dann import CNNSEDANN
-from models.cnn_se_dann_loss import CNNSEDANNLoss
-from training.train_cnn_se_dann_loss import (
-    SchemeASettings,
+from models.cnn_se_dann_rcca_rsp import CNNSEDANNRCCARSP
+from training.train_cnn_se_dann_rcca_rsp import (
+    RCCARSPSettings,
     build_source_reference_statistics,
-    compute_scheme_a_loss,
+    compute_rcca_rsp_loss,
     create_reference_model,
 )
 from torch.utils.data import DataLoader, TensorDataset
@@ -77,24 +77,24 @@ def test_target_cannot_change_source_bn_statistics(model_class, sensor_count):
 
 
 @pytest.mark.parametrize("sensor_count", [8, 16])
-def test_scheme_a_uses_source_bn_and_reference_stays_frozen(sensor_count):
-    """方案A学生只更新源域统计，EMA 保持评估模式且不更新统计或梯度。"""
+def test_rcca_rsp_uses_source_bn_and_reference_stays_frozen(sensor_count):
+    """RCCA+RSP 候选损失学生只更新源域统计，EMA 保持评估模式且不更新统计或梯度。"""
 
     torch.manual_seed(42)
-    model = CNNSEDANNLoss(num_classes=3, dropout=0.0).train()
+    model = CNNSEDANNRCCARSP(num_classes=3, dropout=0.0).train()
     expected = deepcopy(model)
     reference = create_reference_model(model)
     source = torch.randn(6, sensor_count, 8, requires_grad=True)
     target = (torch.randn(3, sensor_count, 8) + 10.0).requires_grad_(True)
     labels = torch.tensor([0, 1, 2, 0, 1, 2])
-    settings = SchemeASettings()
+    settings = RCCARSPSettings()
     loader = DataLoader(TensorDataset(source.detach(), labels), batch_size=6)
     statistics = build_source_reference_statistics(reference, loader, torch.device("cpu"), settings)
     reference_before = {name: value.clone() for name, value in reference.state_dict().items()}
     with torch.no_grad():
         expected.extract_features(source)
     model.set_grl_coefficient(0.4)
-    loss, values = compute_scheme_a_loss(
+    loss, values = compute_rcca_rsp_loss(
         model, reference, source, labels, target, statistics, progress=0.5, settings=settings
     )
     _assert_backbone_statistics(model, expected)

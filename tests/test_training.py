@@ -6,7 +6,7 @@ import inspect
 import torch
 
 from training.train_cdan import compute_cdan_loss
-from training.train_cnn_se_dann import compute_cnn_se_dann_loss
+from training.train_cnn_se_dann import compute_cnn_se_dann_objective
 from training.train_dann import compute_dann_loss
 from utils.common import learning_rate_factor, parse_domain
 
@@ -55,17 +55,17 @@ def test_cdan_loss_does_not_accept_target_class_labels():
     assert target_domain.grad is not None
 
 
-def test_cnn_se_dann_loss_does_not_accept_target_class_labels():
+def test_cnn_se_dann_objective_does_not_accept_target_class_labels():
     """独立 SE-DANN 损失接口不得接收目标域气体类别标签。"""
 
-    parameters = inspect.signature(compute_cnn_se_dann_loss).parameters
+    parameters = inspect.signature(compute_cnn_se_dann_objective).parameters
     assert "target_labels" not in parameters
 
     source_logits = torch.randn(4, 3, requires_grad=True)
     source_labels = torch.tensor([0, 1, 2, 0])
     source_domain = torch.randn(4, 2, requires_grad=True)
     target_domain = torch.randn(5, 2, requires_grad=True)
-    total, class_loss, domain_loss = compute_cnn_se_dann_loss(
+    total, class_loss, domain_loss = compute_cnn_se_dann_objective(
         source_logits,
         source_labels,
         source_domain,

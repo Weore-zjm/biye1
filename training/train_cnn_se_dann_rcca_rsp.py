@@ -1,4 +1,4 @@
-"""CNN+SELayer+DANN 方案A损失的独立训练与评估流程。"""
+"""CNN+SELayer+DANN+RCCA+RSP 候选损失的独立训练与评估流程。"""
 
 from __future__ import annotations
 
@@ -18,13 +18,13 @@ from torch import nn
 from torch.nn import functional as F
 
 
-# 支持直接运行 `python training/train_cnn_se_dann_loss.py`。
+# 支持直接运行 `python training/train_cnn_se_dann_rcca_rsp.py`。
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from models.cnn import use_source_batch_norm
-from models.cnn_se_dann_loss import CNNSEDANNLoss, grl_schedule
+from models.cnn_se_dann_rcca_rsp import CNNSEDANNRCCARSP, grl_schedule
 from utils.common import (
     CACHE_PATHS,
     experiment_directories,
@@ -45,12 +45,12 @@ from utils.common import (
 )
 from utils.metrics import classification_metrics, predict_loader, validate_source
 from utils.scaler import fit_source_scaler
-from utils.visualization import plot_confusion, plot_history, plot_scheme_a_diagnostics
+from utils.visualization import plot_confusion, plot_history, plot_rcca_rsp_diagnostics
 
 
 @dataclass(frozen=True)
-class SchemeASettings:
-    """集中保存方案A的损失和数值稳定参数。"""
+class RCCARSPSettings:
+    """集中保存 RCCA+RSP 候选损失和数值稳定参数。"""
 
     domain_weight: float = 0.3
     rsp_weight: float = 0.1
@@ -73,7 +73,7 @@ class SchemeASettings:
     radius_floor: float = 1e-4
 
     @classmethod
-    def from_config(cls, config: dict) -> "SchemeASettings":
+    def from_config(cls, config: dict) -> "RCCARSPSettings":
         """从 YAML 配置构造参数并检查基本取值范围。"""
 
         settings = cls(
@@ -142,10 +142,10 @@ class ReferenceStatistics:
 
 
 @dataclass
-class SchemeATrainingState:
+class RCCARSPTrainingState:
     """保存跨 epoch 使用的 EMA 参考模型和来源统计。"""
 
-    reference_model: CNNSEDANNLoss
+    reference_model: CNNSEDANNRCCARSP
     initialized: bool = False
     statistics: ReferenceStatistics | None = None
     global_step: int = 0
@@ -158,7 +158,7 @@ def _infinite(loader) -> Iterator:
         yield from loader
 
 
-def create_reference_model(model: CNNSEDANNLoss) -> CNNSEDANNLoss:
+def create_reference_model(model: CNNSEDANNRCCARSP) -> CNNSEDANNRCCARSP:
     """创建不参与反向传播的 EMA 参考模型。"""
 
     reference = deepcopy(model)
@@ -169,8 +169,8 @@ def create_reference_model(model: CNNSEDANNLoss) -> CNNSEDANNLoss:
 
 @torch.no_grad()
 def initialize_reference_model(
-    model: CNNSEDANNLoss,
-    reference_model: CNNSEDANNLoss,
+    model: CNNSEDANNRCCARSP,
+    reference_model: CNNSEDANNRCCARSP,
 ) -> None:
     """在热身结束时用当前学生模型初始化 EMA 参考模型。"""
 
@@ -181,8 +181,8 @@ def initialize_reference_model(
 
 @torch.no_grad()
 def update_ema_reference(
-    model: CNNSEDANNLoss,
-    reference_model: CNNSEDANNLoss,
+    model: CNNSEDANNRCCARSP,
+    reference_model: CNNSEDANNRCCARSP,
     decay: float,
 ) -> None:
     """只对参数做 EMA 更新，BN 缓冲在每个 epoch 单独同步。"""
@@ -196,8 +196,8 @@ def update_ema_reference(
 
 @torch.no_grad()
 def sync_batch_norm_buffers(
-    model: CNNSEDANNLoss,
-    reference_model: CNNSEDANNLoss,
+    model: CNNSEDANNRCCARSP,
+    reference_model: CNNSEDANNRCCARSP,
 ) -> None:
     """把学生模型的 BN 运行统计复制给参考模型。"""
 
@@ -216,10 +216,10 @@ def sync_batch_norm_buffers(
 
 @torch.no_grad()
 def build_source_reference_statistics(
-    reference_model: CNNSEDANNLoss,
+    reference_model: CNNSEDANNRCCARSP,
     source_loader,
     device: torch.device,
-    settings: SchemeASettings,
+    settings: RCCARSPSettings,
 ) -> ReferenceStatistics:
     """只用源域训练子集建立类别原型和类内半径。"""
 
@@ -297,7 +297,7 @@ def compute_reliability(
     reference_probabilities: torch.Tensor,
     reference_features: torch.Tensor,
     statistics: ReferenceStatistics,
-    settings: SchemeASettings,
+    settings: RCCARSPSettings,
 ) -> dict[str, torch.Tensor]:
     """计算目标样本可靠性、偏移增强和逐类覆盖因子。"""
 
@@ -414,7 +414,7 @@ def _balanced_domain_loss(
 
 
 def compute_rcca_loss(
-    model: CNNSEDANNLoss,
+    model: CNNSEDANNRCCARSP,
     source_features: torch.Tensor,
     target_features: torch.Tensor,
     source_labels: torch.Tensor,
@@ -423,7 +423,7 @@ def compute_rcca_loss(
     reliability: dict[str, torch.Tensor],
     statistics: ReferenceStatistics,
     ramp: float,
-    settings: SchemeASettings,
+    settings: RCCARSPSettings,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
     """计算共享域头上的全局与可靠条件域对齐损失。"""
 
@@ -524,7 +524,7 @@ def _huber_nonnegative(values: torch.Tensor, delta: float) -> torch.Tensor:
 
 def _prototype_margins(
     statistics: ReferenceStatistics,
-    settings: SchemeASettings,
+    settings: RCCARSPSettings,
 ) -> torch.Tensor:
     """根据来源原型间距计算每个类别的有界间隔。"""
 
@@ -552,7 +552,7 @@ def _structure_penalties(
     normalized_features: torch.Tensor,
     assigned_classes: torch.Tensor,
     statistics: ReferenceStatistics,
-    settings: SchemeASettings,
+    settings: RCCARSPSettings,
 ) -> torch.Tensor:
     """计算每个样本的半径越界与最近异类间隔处罚。"""
 
@@ -587,7 +587,7 @@ def compute_rsp_loss(
     reliability: dict[str, torch.Tensor],
     statistics: ReferenceStatistics,
     ramp: float,
-    settings: SchemeASettings,
+    settings: RCCARSPSettings,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """计算来源真标签和可靠目标伪类别的 RSP 结构损失。"""
 
@@ -639,15 +639,15 @@ def compute_rsp_loss(
     return rsp_loss, source_loss, target_loss, target_weight
 
 
-def compute_scheme_a_loss(
-    model: CNNSEDANNLoss,
-    reference_model: CNNSEDANNLoss,
+def compute_rcca_rsp_loss(
+    model: CNNSEDANNRCCARSP,
+    reference_model: CNNSEDANNRCCARSP,
     source_x: torch.Tensor,
     source_labels: torch.Tensor,
     target_x: torch.Tensor,
     statistics: ReferenceStatistics,
     progress: float,
-    settings: SchemeASettings,
+    settings: RCCARSPSettings,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
     """计算 CE、RCCA 和 RSP；接口不接收目标域气体标签。"""
 
@@ -735,8 +735,8 @@ def compute_scheme_a_loss(
 
 
 def train_one_epoch(
-    model: CNNSEDANNLoss,
-    state: SchemeATrainingState,
+    model: CNNSEDANNRCCARSP,
+    state: RCCARSPTrainingState,
     source_loader,
     source_reference_loader,
     target_loader,
@@ -745,9 +745,9 @@ def train_one_epoch(
     device: torch.device,
     total_steps: int,
     warmup_steps: int,
-    settings: SchemeASettings,
+    settings: RCCARSPSettings,
 ) -> dict:
-    """完成一轮热身或完整方案A训练。"""
+    """完成一轮热身或完整 RCCA+RSP 候选损失训练。"""
 
     model.train()
     source_iterator = _infinite(source_loader)
@@ -809,7 +809,7 @@ def train_one_epoch(
             model.set_grl_coefficient(coefficient)
             if state.statistics is None:
                 raise RuntimeError("EMA 已初始化但来源原型尚未建立")
-            total_loss, step_stats = compute_scheme_a_loss(
+            total_loss, step_stats = compute_rcca_rsp_loss(
                 model,
                 state.reference_model,
                 source_x,
@@ -846,15 +846,15 @@ def train_one_epoch(
 
 
 def _checkpoint_reference_payload(
-    state: SchemeATrainingState,
+    state: RCCARSPTrainingState,
     source_reference_loader,
     device: torch.device,
-    settings: SchemeASettings,
+    settings: RCCARSPSettings,
 ) -> dict:
     """在 EMA 副本上重建参照量，使保存的参数和几何统计一致。"""
 
     if not state.initialized:
-        raise RuntimeError("方案A尚未启用，不能保存最终最佳权重")
+        raise RuntimeError("RCCA+RSP 候选损失尚未启用，不能保存最终最佳权重")
     # 不同步或修改在线 EMA；副本的参数与 BN 缓冲就是本次快照的坐标系。
     snapshot_reference = create_reference_model(state.reference_model)
     cuda_devices = (
@@ -880,11 +880,11 @@ def _checkpoint_reference_payload(
     }
 
 
-def run_cnn_se_dann_loss(config: dict) -> dict:
-    """运行一组源域到目标域的方案A漂移补偿实验。"""
+def run_cnn_se_dann_rcca_rsp(config: dict) -> dict:
+    """运行一组源域到目标域的 RCCA+RSP 候选损失漂移补偿实验。"""
 
     config = dict(config)
-    settings = SchemeASettings.from_config(config)
+    settings = RCCARSPSettings.from_config(config)
     dataset_name = str(config["dataset"])
     source_domains = [int(value) for value in config["source_domains"]]
     target_domain = int(config["target_domain"])
@@ -907,7 +907,7 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
 
     checkpoint_dir, result_dir, run_name = experiment_directories(
         dataset_name,
-        "cnn_se_dann_loss",
+        "cnn_se_dann_rcca_rsp",
         source_domains,
         target_domain,
     )
@@ -931,14 +931,14 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
     )
 
     device = resolve_device(str(config.get("device", "auto")))
-    model = CNNSEDANNLoss(
+    model = CNNSEDANNRCCARSP(
         num_classes=data.num_classes,
         dropout=float(config.get("dropout", 0.3)),
         se_reduction=int(config.get("se_reduction", 8)),
         feature_norm_epsilon=settings.epsilon,
     ).to(device)
     reference_model = create_reference_model(model).to(device)
-    state = SchemeATrainingState(reference_model=reference_model)
+    state = RCCARSPTrainingState(reference_model=reference_model)
 
     optimizer = torch.optim.SGD(
         model.parameters(),
@@ -966,7 +966,7 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
     stale_epochs = 0
     history: list[dict] = []
 
-    print(f"CNN+SELayer+DANN+方案A实验：{dataset_name} {run_name}")
+    print(f"CNN+SELayer+DANN+RCCA+RSP 候选损失实验：{dataset_name} {run_name}")
     print(
         f"设备：{device}；源域训练/验证：{len(source_train_idx)}/{len(source_val_idx)}；"
         f"目标域：{len(target_idx)}；热身步骤：{warmup_steps}/{total_steps}"
@@ -1036,7 +1036,7 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
         )
 
         # 纯 CE 热身轮次只记录指标，不选择最佳权重，也不累计早停次数。
-        # 混合轮次只要已实际执行方案A损失的优化步骤，就允许参与选择。
+        # 混合轮次只要已实际执行 RCCA+RSP 候选损失的优化步骤，就允许参与选择。
         if not train_stats["warmup_complete"]:
             continue
         if val_stats["macro_f1"] > best_f1:
@@ -1046,14 +1046,14 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
             torch.save(
                 {
                     "model_state": model.state_dict(),
-                    "model_type": "cnn_se_dann_loss",
+                    "model_type": "cnn_se_dann_rcca_rsp",
                     "num_classes": data.num_classes,
                     "label_names": data.label_names,
                     "best_epoch": best_epoch,
                     "best_source_val_macro_f1": best_f1,
                     "global_step": state.global_step,
                     "reference_snapshot_from_best_student": False,
-                    "selection_phase": "scheme_a",
+                    "selection_phase": "rcca_rsp",
                     **_checkpoint_reference_payload(
                         state, source_reference_loader, device, settings
                     ),
@@ -1068,7 +1068,7 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
 
     if best_epoch == 0:
         # 不读取目录中上次运行遗留的 best.pt，也不退回纯 CE 权重。
-        raise RuntimeError("本次训练没有选出方案A启用后的有效最佳权重")
+        raise RuntimeError("本次训练没有选出 RCCA+RSP 候选损失启用后的有效最佳权重")
     checkpoint = torch.load(checkpoint_path, map_location=device)
     model.load_state_dict(checkpoint["model_state"])
     y_true, y_pred, features = predict_loader(model, target_eval_loader, device)
@@ -1076,7 +1076,7 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
 
     resolved_config = {
         **config,
-        "model": "cnn_se_dann_loss",
+        "model": "cnn_se_dann_rcca_rsp",
         "source_domains": source_domains,
         "target_domain": target_domain,
         "device_used": str(device),
@@ -1113,7 +1113,7 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
 
     result = {
         "dataset": dataset_name,
-        "model": "cnn_se_dann_loss",
+        "model": "cnn_se_dann_rcca_rsp",
         "source_domains": source_domains,
         "target_domain": target_domain,
         "best_epoch": best_epoch,
@@ -1122,7 +1122,7 @@ def run_cnn_se_dann_loss(config: dict) -> dict:
     }
     save_json(result, result_dir / "metrics.json")
     plot_history(history, result_dir / "training_curve.png")
-    plot_scheme_a_diagnostics(history, result_dir / "loss_diagnostics.png")
+    plot_rcca_rsp_diagnostics(history, result_dir / "loss_diagnostics.png")
     plot_confusion(
         target_metrics["confusion_matrix"],
         data.label_names,
@@ -1153,10 +1153,10 @@ def _apply_optional_overrides(config: dict, args: argparse.Namespace) -> dict:
 
 
 def main() -> None:
-    """解析命令行参数并开始一组方案A实验。"""
+    """解析命令行参数并开始一组 RCCA+RSP 候选损失实验。"""
 
     parser = argparse.ArgumentParser(
-        description="训练 CNN+SELayer+DANN+方案A漂移补偿模型"
+        description="训练 CNN+SELayer+DANN+RCCA+RSP 候选损失漂移补偿模型"
     )
     parser.add_argument("--config", required=True, help="例如 configs/uci_setting1.yaml")
     parser.add_argument("--source", nargs="+", required=True, help="例如 B1；可填写多个")
@@ -1172,7 +1172,7 @@ def main() -> None:
     config["source_domains"] = [parse_domain(value) for value in args.source]
     config["target_domain"] = parse_domain(args.target)
     config = _apply_optional_overrides(config, args)
-    result = run_cnn_se_dann_loss(config)
+    result = run_cnn_se_dann_rcca_rsp(config)
     upsert_protocol_summary(config, result)
 
 
