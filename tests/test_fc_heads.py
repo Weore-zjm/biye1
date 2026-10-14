@@ -11,11 +11,11 @@ from torch import nn
 
 from models.cnn import use_source_batch_norm
 from models.cnn_cdan import CNNCDAN
-from models.cnn_se_dann_loss import CNNSEDANNLoss
-from training.train_cnn_se_dann_loss import (
-    SchemeASettings,
+from models.cnn_se_dann_rcca_rsp import CNNSEDANNRCCARSP
+from training.train_cnn_se_dann_rcca_rsp import (
+    RCCARSPSettings,
     build_source_reference_statistics,
-    compute_scheme_a_loss,
+    compute_rcca_rsp_loss,
     create_reference_model,
     sync_batch_norm_buffers,
 )
@@ -29,7 +29,12 @@ TRAINING_ENTRIES = [
     ("cdan", "training.train_cdan", "run_cdan"),
     ("cnn_se", "training.train_cnn_se", "run_cnn_se"),
     ("cnn_se_dann", "training.train_cnn_se_dann", "run_cnn_se_dann"),
-    ("cnn_se_dann_loss", "training.train_cnn_se_dann_loss", "run_cnn_se_dann_loss"),
+    ("cnn_se_dann_rcca_rsp", "training.train_cnn_se_dann_rcca_rsp", "run_cnn_se_dann_rcca_rsp"),
+    (
+        "cnn_se_cdan_rsp_rcca",
+        "training.train_cnn_se_cdan_rsp_rcca",
+        "run_cnn_se_cdan_rsp_rcca",
+    ),
 ]
 
 
@@ -46,7 +51,7 @@ def _single_thread():
 @pytest.mark.parametrize("model_name", [entry[0] for entry in TRAINING_ENTRIES])
 @pytest.mark.parametrize("sensors,classes", [(16, 6), (8, 4)])
 def test_fc_head_structure_and_single_sample_evaluation(model_name, sensors, classes):
-    """六个模型使用统一层次，评估单样本与整批得到相同分类结果。"""
+    """七个模型使用统一层次，评估单样本与整批得到相同分类结果。"""
 
     model = build_model(model_name, num_classes=classes, dropout=0.3).eval()
     head = model.classifier if hasattr(model, "classifier") else model.class_classifier
@@ -57,7 +62,7 @@ def test_fc_head_structure_and_single_sample_evaluation(model_name, sensors, cla
             if isinstance(module, nn.Linear)] == [(128, 64), (64, classes)]
     if hasattr(model, "domain_classifier"):
         domain_head = model.domain_classifier
-        if model_name in {"cdan", "cnn_se_dann_loss"}:
+        if model_name in {"cdan", "cnn_se_dann_rcca_rsp", "cnn_se_cdan_rsp_rcca"}:
             assert [type(module) for module in domain_head] == [
                 nn.Linear, nn.BatchNorm1d, nn.ReLU, nn.Dropout,
                 nn.Linear, nn.BatchNorm1d, nn.ReLU, nn.Dropout,
@@ -115,22 +120,22 @@ def test_cdan_target_classifier_cannot_update_bn():
     _assert_source_classifier_statistics(model, expected)
 
 
-def test_scheme_a_classifier_bn_and_ema_sync():
-    """方案A目标分类不更新 BN，EMA 同步包含新增分类头和第二层域头 BN。"""
+def test_rcca_rsp_classifier_bn_and_ema_sync():
+    """RCCA+RSP 候选损失目标分类不更新 BN，EMA 同步包含新增分类头和第二层域头 BN。"""
 
-    model = CNNSEDANNLoss(num_classes=3, dropout=0.0).train()
+    model = CNNSEDANNRCCARSP(num_classes=3, dropout=0.0).train()
     expected = deepcopy(model)
     reference = create_reference_model(model)
     source = torch.randn(6, 8, 8)
     labels = torch.tensor([0, 1, 2, 0, 1, 2])
     target = torch.randn(1, 8, 8) + 10.0
     loader = DataLoader(TensorDataset(source, labels), batch_size=6)
-    settings = SchemeASettings()
+    settings = RCCARSPSettings()
     statistics = build_source_reference_statistics(reference, loader, torch.device("cpu"), settings)
     with torch.no_grad():
         expected.class_classifier(expected.extract_features(source))
     model.set_grl_coefficient(0.4)
-    loss, _ = compute_scheme_a_loss(
+    loss, _ = compute_rcca_rsp_loss(
         model, reference, source, labels, target, statistics, 0.5, settings,
     )
     loss.backward()

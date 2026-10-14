@@ -1,17 +1,17 @@
-"""方案A的 EMA、可靠性、RCCA/RSP 边界和标签隔离测试。"""
+"""RCCA+RSP 候选损失的 EMA、可靠性、RCCA/RSP 边界和标签隔离测试。"""
 
 import inspect
 
 import pytest
 import torch
 
-from models.cnn_se_dann_loss import CNNSEDANNLoss
-from training.train_cnn_se_dann_loss import (
+from models.cnn_se_dann_rcca_rsp import CNNSEDANNRCCARSP
+from training.train_cnn_se_dann_rcca_rsp import (
     ReferenceStatistics,
-    SchemeASettings,
+    RCCARSPSettings,
     compute_reliability,
     compute_rsp_loss,
-    compute_scheme_a_loss,
+    compute_rcca_rsp_loss,
     create_reference_model,
     initialize_reference_model,
     sync_batch_norm_buffers,
@@ -35,7 +35,7 @@ def _statistics() -> ReferenceStatistics:
 def test_reference_model_ema_and_batch_norm_sync():
     """EMA 只更新参考参数，BN运行统计按显式同步复制。"""
 
-    student = CNNSEDANNLoss(num_classes=3)
+    student = CNNSEDANNRCCARSP(num_classes=3)
     reference = create_reference_model(student)
     initialize_reference_model(student, reference)
     assert all(not parameter.requires_grad for parameter in reference.parameters())
@@ -61,7 +61,7 @@ def test_reference_model_ema_and_batch_norm_sync():
 def test_reliability_and_drift_boost_are_bounded():
     """可靠性保持在0到1，非单调偏移增强保持在1到1加κ。"""
 
-    settings = SchemeASettings()
+    settings = RCCARSPSettings()
     statistics = _statistics()
     probabilities = torch.tensor(
         [[0.98, 0.01, 0.01], [0.01, 0.98, 0.01], [0.01, 0.01, 0.98]]
@@ -84,7 +84,7 @@ def test_reliability_and_drift_boost_are_bounded():
 def test_rsp_is_zero_inside_radius_and_positive_outside():
     """容忍带内不处罚，越界或接近异类时产生正损失。"""
 
-    settings = SchemeASettings(reliable_min_count=1, effective_count_scale=1.0)
+    settings = RCCARSPSettings(reliable_min_count=1, effective_count_scale=1.0)
     statistics = _statistics()
     reliability = {
         "predicted_classes": torch.tensor([0, 1]),
@@ -116,36 +116,36 @@ def test_rsp_is_zero_inside_radius_and_positive_outside():
     assert positive_loss.item() > 0.0
 
 
-def test_scheme_a_loss_interface_excludes_target_labels():
-    """方案A训练损失接口不得接收目标域真实气体标签。"""
+def test_rcca_rsp_loss_interface_excludes_target_labels():
+    """RCCA+RSP 候选损失训练损失接口不得接收目标域真实气体标签。"""
 
-    parameters = inspect.signature(compute_scheme_a_loss).parameters
+    parameters = inspect.signature(compute_rcca_rsp_loss).parameters
     assert "target_labels" not in parameters
 
 
-def test_scheme_a_settings_reject_invalid_reliability_weights():
+def test_rcca_rsp_settings_reject_invalid_reliability_weights():
     """可配置权重和阈值不得接受会破坏数值边界的取值。"""
 
     with pytest.raises(ValueError, match="不能为负数"):
-        SchemeASettings.from_config({"drift_boost_kappa": -0.1})
+        RCCARSPSettings.from_config({"drift_boost_kappa": -0.1})
     with pytest.raises(ValueError, match="reliability_minimum"):
-        SchemeASettings.from_config({"reliability_minimum": 1.1})
+        RCCARSPSettings.from_config({"reliability_minimum": 1.1})
 
 
-def test_scheme_a_loss_is_finite_and_domain_path_skips_class_head():
+def test_rcca_rsp_loss_is_finite_and_domain_path_skips_class_head():
     """完整损失应可反传，且RCCA/RSP不得额外更新气体分类头。"""
 
     torch.manual_seed(7)
-    model = CNNSEDANNLoss(num_classes=3)
+    model = CNNSEDANNRCCARSP(num_classes=3)
     reference = create_reference_model(model)
     initialize_reference_model(model, reference)
-    settings = SchemeASettings(reliable_min_count=1, effective_count_scale=1.0)
+    settings = RCCARSPSettings(reliable_min_count=1, effective_count_scale=1.0)
     statistics = _statistics()
     source_x = torch.randn(6, 8, 8)
     target_x = torch.randn(6, 8, 8)
     source_labels = torch.tensor([0, 1, 2, 0, 1, 2])
 
-    total_loss, values = compute_scheme_a_loss(
+    total_loss, values = compute_rcca_rsp_loss(
         model,
         reference,
         source_x,

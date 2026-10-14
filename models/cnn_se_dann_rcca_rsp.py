@@ -1,4 +1,4 @@
-"""使用方案A损失训练的 CNN+SELayer+DANN 网络结构。"""
+"""使用 RCCA+RSP 候选损失训练的 CNN+SELayer+DANN 网络结构。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from models.cnn_dann import GradientReversal, grl_schedule
 from models.cnn_se import CNNSEBackbone
 
 
-class CNNSEDANNLoss(nn.Module):
+class CNNSEDANNRCCARSP(nn.Module):
     """为 RCCA 与 RSP 提供分类、几何和条件域判别接口。"""
 
     def __init__(
@@ -134,4 +134,4 @@ class CNNSEDANNLoss(nn.Module):
         return class_logits, domain_logits
 
 
-__all__ = ["CNNSEDANNLoss", "grl_schedule"]
+__all__ = ["CNNSEDANNRCCARSP", "grl_schedule"]

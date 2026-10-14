@@ -17,7 +17,8 @@ from training.train_cdan import run_cdan
 from training.train_dann import run_dann
 from training.train_cnn_se import run_cnn_se
 from training.train_cnn_se_dann import run_cnn_se_dann
-from training.train_cnn_se_dann_loss import run_cnn_se_dann_loss
+from training.train_cnn_se_dann_rcca_rsp import run_cnn_se_dann_rcca_rsp
+from training.train_cnn_se_cdan_rsp_rcca import run_cnn_se_cdan_rsp_rcca
 from scripts.generate_figures import generate_protocol_figures, generate_run_figures
 from utils.common import experiment_directories, load_config, upsert_protocol_summary
 
@@ -42,11 +43,12 @@ def main() -> None:
             "cdan",
             "cnn_se",
             "cnn_se_dann",
-            "cnn_se_dann_loss",
+            "cnn_se_dann_rcca_rsp",
+            "cnn_se_cdan_rsp_rcca",
         ],
         nargs="+",
         default=["cnn", "dann"],
-        help="默认运行 CNN 和 DANN；也可指定 CDAN、SE 模型或方案A模型",
+        help="默认运行 CNN 和 DANN；也可指定 CDAN、SE 模型或 RCCA+RSP 候选损失模型",
     )
     parser.add_argument("--epochs", type=int, help="临时覆盖配置中的训练轮数")
     parser.add_argument("--seed", type=int, help="临时覆盖随机种子")
@@ -77,7 +79,8 @@ def main() -> None:
         "cdan": run_cdan,
         "cnn_se": run_cnn_se,
         "cnn_se_dann": run_cnn_se_dann,
-        "cnn_se_dann_loss": run_cnn_se_dann_loss,
+        "cnn_se_dann_rcca_rsp": run_cnn_se_dann_rcca_rsp,
+        "cnn_se_cdan_rsp_rcca": run_cnn_se_cdan_rsp_rcca,
     }
 
     for model_name in args.models:

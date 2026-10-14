@@ -38,7 +38,8 @@ MODEL_DISPLAY_NAMES = {
     "cdan": "CNN+CDAN",
     "cnn_se": "CNN+SELayer",
     "cnn_se_dann": "CNN+SELayer+DANN",
-    "cnn_se_dann_loss": "CNN+SELayer+DANN+方案A",
+    "cnn_se_dann_rcca_rsp": "CNN+SELayer+DANN+RCCA+RSP 候选损失",
+    "cnn_se_cdan_rsp_rcca": "CNN+SE+CDAN+RCCA+RSP",
 }
 
 
@@ -226,13 +227,13 @@ def plot_history(history: list[dict], output_path: str | Path) -> None:
         _save_figure(fig, output_path)
 
 
-def plot_scheme_a_diagnostics(history: list[dict], output_path: str | Path) -> None:
-    """绘制方案A的原始损失、加权贡献和可靠覆盖诊断图。"""
+def plot_rcca_rsp_diagnostics(history: list[dict], output_path: str | Path) -> None:
+    """绘制 RCCA+RSP 候选损失的原始损失、加权贡献和可靠覆盖诊断图。"""
 
     if _figures_deferred():
         return
     if not history:
-        raise ValueError("训练历史为空，无法绘制方案A诊断图")
+        raise ValueError("训练历史为空，无法绘制RCCA+RSP 候选损失诊断图")
     required = {
         "epoch",
         "class_loss",
@@ -249,7 +250,7 @@ def plot_scheme_a_diagnostics(history: list[dict], output_path: str | Path) -> N
     }
     missing = required.difference(history[0])
     if missing:
-        raise KeyError(f"方案A训练历史缺少字段：{sorted(missing)}")
+        raise KeyError(f"RCCA+RSP 候选损失训练历史缺少字段：{sorted(missing)}")
 
     epochs = [row["epoch"] for row in history]
     mark_every = max(len(epochs) // 12, 1)
@@ -273,7 +274,7 @@ def plot_scheme_a_diagnostics(history: list[dict], output_path: str | Path) -> N
                 markevery=mark_every,
                 label=label,
             )
-        axes[0].set(title="方案A原始损失", xlabel="训练轮次", ylabel="损失值")
+        axes[0].set(title="RCCA+RSP 候选损失原始损失", xlabel="训练轮次", ylabel="损失值")
         axes[0].legend(fontsize=8)
 
         contribution_series = [

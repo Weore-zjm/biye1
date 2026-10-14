@@ -50,7 +50,7 @@ def _infinite(loader) -> Iterator:
         yield from loader
 
 
-def compute_cnn_se_dann_loss(
+def compute_cnn_se_dann_objective(
     source_class_logits: torch.Tensor,
     source_labels: torch.Tensor,
     source_domain_logits: torch.Tensor,
@@ -112,7 +112,7 @@ def train_one_epoch(
         source_class_logits, source_domain_logits, target_domain_logits = model.forward_domains(
             source_x, target_x
         )
-        loss, class_loss, domain_loss = compute_cnn_se_dann_loss(
+        loss, class_loss, domain_loss = compute_cnn_se_dann_objective(
             source_class_logits,
             source_y,
             source_domain_logits,

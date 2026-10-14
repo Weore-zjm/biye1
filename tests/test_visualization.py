@@ -21,7 +21,7 @@ from utils.visualization import (
     plot_confusion,
     plot_history,
     plot_protocol_comparisons,
-    plot_scheme_a_diagnostics,
+    plot_rcca_rsp_diagnostics,
     plot_se_channel_weights,
     prepare_protocol_series,
 )
@@ -56,8 +56,8 @@ def test_confusion_normalization_handles_zero_rows():
     assert np.allclose(normalized[1], 0.0)
 
 
-def test_scheme_a_diagnostic_figure_is_saved(tmp_path):
-    """方案A的损失贡献和可靠覆盖诊断图应能够独立生成。"""
+def test_rcca_rsp_diagnostic_figure_is_saved(tmp_path):
+    """RCCA+RSP 候选损失的损失贡献和可靠覆盖诊断图应能够独立生成。"""
 
     history = []
     for epoch in range(1, 4):
@@ -78,7 +78,7 @@ def test_scheme_a_diagnostic_figure_is_saved(tmp_path):
             }
         )
     output_path = tmp_path / "loss_diagnostics.png"
-    plot_scheme_a_diagnostics(history, output_path)
+    plot_rcca_rsp_diagnostics(history, output_path)
     assert output_path.stat().st_size > 0
 
 
