@@ -1,7 +1,7 @@
 seed: 42
 val_size: 0.2
 batch_size: 128
-epochs: 100
+epochs: 200
 learning_rate: 0.01
 momentum: 0.9
 lr_decay_gamma: 10.0
@@ -12,6 +12,12 @@ se_reduction: 8
 domain_loss_weight: 0.3
 rsp_loss_weight: 0.1
 loss_warmup_ratio: 0.2
+dual_branch_global_domain_weight: 0.1
+dual_branch_conditional_domain_weight: 0.3
+dual_branch_warmup_ratio: 0.1
+graph_neighbors: 3
+graph_warmup_ratio: 0.1
+graph_domain_loss_weight: 0.3
 ema_decay: 0.99
 confidence_temperature: 1.0
 reliability_js_temperature: 0.1

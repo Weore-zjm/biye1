@@ -17,6 +17,9 @@ ALL_MODELS = [
     "cnn_se_dann",
     "cnn_se_dann_rcca_rsp",
     "cnn_se_cdan_rsp_rcca",
+    "shared_dual_branch_dann_cdan",
+    "independent_dual_encoder_dann_cdan",
+    "sensor_gat_cdan",
 ]
 
 
@@ -37,8 +40,8 @@ def _result(model_name: str, source_domains: list[int], target_domain: int) -> d
     }
 
 
-def test_all_seven_models_continue_when_one_plot_temporarily_fails(monkeypatch, tmp_path):
-    """单组补图首次失败时，七模型训练必须继续并在结尾重试。"""
+def test_all_ten_models_continue_when_one_plot_temporarily_fails(monkeypatch, tmp_path):
+    """单组补图首次失败时，十模型训练必须继续并在结尾重试。"""
 
     calls = []
     for model_name in ALL_MODELS:
@@ -54,6 +57,9 @@ def test_all_seven_models_continue_when_one_plot_temporarily_fails(monkeypatch, 
             "cnn_se_dann": "run_cnn_se_dann",
             "cnn_se_dann_rcca_rsp": "run_cnn_se_dann_rcca_rsp",
             "cnn_se_cdan_rsp_rcca": "run_cnn_se_cdan_rsp_rcca",
+            "shared_dual_branch_dann_cdan": "run_shared_dual_branch_dann_cdan",
+            "independent_dual_encoder_dann_cdan": "run_independent_dual_encoder_dann_cdan",
+            "sensor_gat_cdan": "run_sensor_gat_cdan",
         }[model_name], fake_runner)
 
     monkeypatch.setattr(
@@ -92,6 +98,7 @@ def test_all_seven_models_continue_when_one_plot_temporarily_fails(monkeypatch, 
     assert max(figure_calls.values()) == 2
 
 
+@pytest.mark.parametrize("model_name", ["cnn", "sensor_gat_cdan"])
 @pytest.mark.parametrize(
     "protocol,config,expected_sources",
     [
@@ -101,7 +108,7 @@ def test_all_seven_models_continue_when_one_plot_temporarily_fails(monkeypatch, 
     ],
 )
 def test_three_protocols_construct_expected_sources(
-    monkeypatch, tmp_path, protocol, config, expected_sources
+    monkeypatch, tmp_path, protocol, config, expected_sources, model_name
 ):
     """三套协议应通过同一入口构造正确的源域组合。"""
 
@@ -109,9 +116,9 @@ def test_three_protocols_construct_expected_sources(
 
     def fake_runner(run_config):
         observed.append(list(run_config["source_domains"]))
-        return _result("cnn", run_config["source_domains"], run_config["target_domain"])
+        return _result(model_name, run_config["source_domains"], run_config["target_domain"])
 
-    monkeypatch.setattr(protocol_runner, "run_cnn", fake_runner)
+    monkeypatch.setattr(protocol_runner, f"run_{model_name}", fake_runner)
     monkeypatch.setattr(protocol_runner, "load_config", lambda path: dict(config))
     monkeypatch.setattr(protocol_runner, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(protocol_runner, "upsert_protocol_summary", lambda *args: None)
@@ -125,7 +132,7 @@ def test_three_protocols_construct_expected_sources(
     monkeypatch.setattr(
         sys,
         "argv",
-        ["run_protocol", "--protocol", protocol, "--models", "cnn"],
+        ["run_protocol", "--protocol", protocol, "--models", model_name],
     )
     protocol_runner.main()
     assert observed == [expected_sources]

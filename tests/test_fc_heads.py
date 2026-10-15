@@ -35,6 +35,16 @@ TRAINING_ENTRIES = [
         "training.train_cnn_se_cdan_rsp_rcca",
         "run_cnn_se_cdan_rsp_rcca",
     ),
+    (
+        "shared_dual_branch_dann_cdan",
+        "training.train_shared_dual_branch_dann_cdan",
+        "run_shared_dual_branch_dann_cdan",
+    ),
+    (
+        "independent_dual_encoder_dann_cdan",
+        "training.train_independent_dual_encoder_dann_cdan",
+        "run_independent_dual_encoder_dann_cdan",
+    ),
 ]
 
 
@@ -51,7 +61,7 @@ def _single_thread():
 @pytest.mark.parametrize("model_name", [entry[0] for entry in TRAINING_ENTRIES])
 @pytest.mark.parametrize("sensors,classes", [(16, 6), (8, 4)])
 def test_fc_head_structure_and_single_sample_evaluation(model_name, sensors, classes):
-    """七个模型使用统一层次，评估单样本与整批得到相同分类结果。"""
+    """九个模型使用统一分类层次，评估单样本与整批得到相同分类结果。"""
 
     model = build_model(model_name, num_classes=classes, dropout=0.3).eval()
     head = model.classifier if hasattr(model, "classifier") else model.class_classifier
@@ -198,12 +208,19 @@ def test_real_uci_training_and_saved_tools(model_name, module_name, runner, monk
     monkeypatch.setenv("GRADUATION_SKIP_AUTO_FIGURES", "1")
     config = load_config("configs/uci_setting1.yaml")
     config.update(source_domains=[1], target_domain=2, epochs=1, device="cpu", patience=0)
+    if model_name in {"shared_dual_branch_dann_cdan", "independent_dual_encoder_dann_cdan"}:
+        # 使用非默认缩减率，确认训练配置能由公共加载器完整重建。
+        config["se_reduction"] = 4
     result = getattr(module, runner)(config)
     assert result["best_epoch"] == 1
     history = load_json(result_dir / "history.json")
     assert len(history) == 1 and np.isfinite(history[0]["train_loss"])
     _, _, restored, _, _ = load_saved_run(checkpoint_dir, "cpu")
     assert not restored.training
+    if model_name == "shared_dual_branch_dann_cdan":
+        assert restored.shared_se.excitation[0].out_features == 16
+    if model_name == "independent_dual_encoder_dann_cdan":
+        assert restored.cnn_encoder.blocks[0].se.excitation[0].out_features == 8
     checkpoint = torch.load(checkpoint_dir / "best.pt", map_location="cpu")
     assert set(restored.state_dict()) == set(checkpoint["model_state"])
 
@@ -231,5 +248,15 @@ def test_real_uci_training_and_saved_tools(model_name, module_name, runner, monk
     assert all(path.exists() for path in generated.values())
     assert (result_dir / "pca.png").exists() and (result_dir / "tsne.png").exists()
     assert (result_dir / "confusion_matrix_normalized.png").exists()
-    if model_name.startswith("cnn_se"):
+    if model_name.startswith("cnn_se") or model_name in {
+        "shared_dual_branch_dann_cdan", "independent_dual_encoder_dann_cdan",
+    }:
         assert (result_dir / "se_channel_weights.png").exists()
+    if model_name == "shared_dual_branch_dann_cdan":
+        assert (result_dir / "dual_domain_diagnostics.png").exists()
+        with np.load(result_dir / "se_channel_weights.npz") as se_data:
+            assert se_data["selayer_1"].shape[1] == 64
+    if model_name == "independent_dual_encoder_dann_cdan":
+        assert (result_dir / "dual_domain_diagnostics.png").exists()
+        with np.load(result_dir / "se_channel_weights.npz") as se_data:
+            assert [se_data[f"selayer_{index}"].shape[1] for index in (1, 2)] == [32, 64]

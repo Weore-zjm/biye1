@@ -19,6 +19,7 @@ from scripts.generate_figures import (
 from utils.visualization import (
     normalize_confusion_matrix,
     plot_confusion,
+    plot_dual_branch_diagnostics,
     plot_history,
     plot_protocol_comparisons,
     plot_rcca_rsp_diagnostics,
@@ -79,6 +80,38 @@ def test_rcca_rsp_diagnostic_figure_is_saved(tmp_path):
         )
     output_path = tmp_path / "loss_diagnostics.png"
     plot_rcca_rsp_diagnostics(history, output_path)
+    assert output_path.stat().st_size > 0
+
+
+def test_dual_branch_diagnostic_figure_keeps_warmup_as_missing(tmp_path):
+    """双域诊断图应支持热身阶段的空域指标，并生成非空图片。"""
+
+    history = [
+        {
+            "epoch": 1,
+            "class_loss": 1.0,
+            "global_domain_loss": None,
+            "conditional_domain_loss": None,
+            "global_domain_accuracy": None,
+            "conditional_domain_accuracy": None,
+            "grl_coefficient": 0.0,
+            "global_effective_adversarial_strength": 0.0,
+            "conditional_effective_adversarial_strength": 0.0,
+        },
+        {
+            "epoch": 2,
+            "class_loss": 0.8,
+            "global_domain_loss": 0.7,
+            "conditional_domain_loss": 0.6,
+            "global_domain_accuracy": 0.55,
+            "conditional_domain_accuracy": 0.52,
+            "grl_coefficient": 0.5,
+            "global_effective_adversarial_strength": 0.05,
+            "conditional_effective_adversarial_strength": 0.15,
+        },
+    ]
+    output_path = tmp_path / "dual_domain_diagnostics.png"
+    plot_dual_branch_diagnostics(history, output_path)
     assert output_path.stat().st_size > 0
 
 

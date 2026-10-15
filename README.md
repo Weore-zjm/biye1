@@ -1,10 +1,10 @@
 # CNN、DANN、CDAN、SELayer 与 RCCA/RSP 电子鼻漂移补偿项目
 
-这是一个使用 PyTorch 2.1 的电子鼻无监督漂移补偿实验项目，运行环境为 `breath_ai`。本机工作目录为 `E:\Anaconda_test\graduation`；克隆到其他目录后，在自己的项目根目录执行命令即可。项目包含普通 CNN、基础 DANN、基础 CDAN、SELayer 消融模型、RCCA+RSP 候选损失实验，以及一个完全自包含的 `CNN+SE+CDAN+RCCA+RSP` 独立实验。
+这是一个使用 PyTorch 2.1 的电子鼻无监督漂移补偿实验项目，运行环境为 `breath_ai`。本机工作目录为 `E:\Anaconda_test\graduation`；克隆到其他目录后，在自己的项目根目录执行命令即可。项目包含普通 CNN、基础 DANN、基础 CDAN、SELayer 消融模型、RCCA+RSP 候选损失实验，以及四个完全自包含的独立模型。
 
 最终目标是提高漂移目标域的气体识别 Accuracy 和 Macro-F1；源域验证用于选择权重，不代替目标域效果。RCCA/RSP 及新增 FC/BN 网络头均需要公平对照验证，不能预先表述为有效改进。
 
-当前共有七个模型文件，均输出128维共享特征，并使用“两层 FC＋一层 BN”分类头。DANN/SE-DANN 使用“三层 FC＋两层 BN”域判别头；CDAN及两种 RCCA/RSP 实现先构造条件表示，再使用 `条件维度→128→64→32→2` 的域判别结构。域判别器输出源域/目标域两个 logits。旧结构实验产物已经清理，后续应使用当前结构统一重跑；详见第10节。
+当前共有十个模型文件，均输出128维分类特征，并使用“两层FC＋一层BN”分类头。前七个模型使用CNN/SE-CNN骨干；共享双分支使用MLP响应汇聚与注意力关系表示，独立双编码器使用多尺度残差CNN-SE和注意力分别编码再融合。新增传感器图模型采用固定源域统计图与两层GAT。所有域判别器输出源域/目标域两个logits；不同结构的权重须分别训练。
 
 ## 1. 项目结构
 
@@ -66,6 +66,9 @@ graduation/
 | `models/cnn_se_dann.py` | 使用 SE 骨干、GRL 和域判别器的 CNN+SELayer+DANN。 |
 | `models/cnn_se_dann_rcca_rsp.py` | 使用 SE 骨干、共享条件域头并为 RCCA/RSP 提供接口的 RCCA+RSP 候选损失模型。 |
 | `models/cnn_se_cdan_rsp_rcca.py` | 完全自包含的 CNN+SE+CDAN+RCCA+RSP；在本文件内独立实现 CNN、SE、GRL、调度和多线性映射。 |
+| `models/shared_dual_branch_dann_cdan.py` | 完全自包含的共享逐传感器MLP、共享SE、响应/关系双分支、全局DANN和条件CDAN模型。 |
+| `models/independent_dual_encoder_dann_cdan.py` | 完全自包含的多尺度残差CNN-SE与注意力独立编码器、融合分类、全局DANN及条件CDAN。 |
+| `models/sensor_gat_cdan.py` | 自包含的源域统计构图、两层图注意力、128维投影、分类器和条件CDAN。 |
 
 `models/cnn.py` 是修改普通 CNN 及复用该骨干模型时的主要文件；完全自包含的 `cnn_se_cdan_rsp_rcca.py` 拥有自己的骨干，修改它不会自动同步到其他模型。模型输入统一为：
 
@@ -86,12 +89,15 @@ UCI 使用16个传感器，Twin 使用8个传感器，同一个 CNN 均可处理
 | `cnn_se_dann` | `CNNSEDANN` / `models/cnn_se_dann.py` | 带 SE 的源域 CE＋基础域对抗损失。 |
 | `cnn_se_dann_rcca_rsp` | `CNNSEDANNRCCARSP` / `models/cnn_se_dann_rcca_rsp.py` | 带 SE 的源域 CE＋RCCA＋RSP（RCCA+RSP 候选损失）。 |
 | `cnn_se_cdan_rsp_rcca` | `CNNSECDANRSPRCCA` / `models/cnn_se_cdan_rsp_rcca.py` | 自包含的带 SE 条件域对齐模型，训练目标同为源域 CE＋RCCA＋RSP。 |
+| `shared_dual_branch_dann_cdan` | `SharedDualBranchDANNCDAN` / `models/shared_dual_branch_dann_cdan.py` | 自包含的双表示模型：源域 CE＋较弱全局 DANN＋关系分支条件 CDAN。 |
+| `independent_dual_encoder_dann_cdan` | `IndependentDualEncoderDANNCDAN` / `models/independent_dual_encoder_dann_cdan.py` | CNN-SE和注意力各自独立编码，融合分类，CNN全局对抗及注意力条件对抗。 |
+| `sensor_gat_cdan` | `SensorGATCDAN` / `models/sensor_gat_cdan.py` | 固定源域传感器图、两层GAT和源域CE＋条件域对抗；不含SE或全局域头。 |
 
-后两个模型使用相同的候选损失目标和主要训练规则；`cnn_se_cdan_rsp_rcca` 的新增价值是代码自包含和命名明确，不应把它与 `cnn_se_dann_rcca_rsp` 的结果差异直接解释为一种新的算法改进。
+两个RCCA/RSP模型使用相同的候选损失目标和主要训练规则；`cnn_se_cdan_rsp_rcca` 的新增价值是代码自包含和命名明确，不应把它与 `cnn_se_dann_rcca_rsp` 的结果差异直接解释为一种新的算法改进。
 
 共享骨干的通道为 `8 → 32 → 64 → 128`。三层卷积均使用 BN 和 ReLU，前两层使用 MaxPool；全局平均池化后，经 `FC(128→128) → ReLU → Dropout` 得到统一的128维共享特征。以后替换骨干时，只要继续输出128维特征，分类器、域判别器和训练入口就不需要改变。SE 版本在每个卷积 BN 后、ReLU 前插入 SELayer，其他骨干层次不变。
 
-七个模型的分类头统一为：
+十个模型的分类头统一为：
 
 ```text
 128维共享特征 → FC(128→64) → BN(64) → ReLU → Dropout(0.3)
@@ -118,7 +124,17 @@ Twin：条件表示(4×128=512) → FC(512→128) → 后续结构同上
 
 分类输出层和域输出层都不加 BN、ReLU、Sigmoid 或 Softmax；分类与域损失均直接使用 logits 和 `CrossEntropyLoss`。域标签0表示源域、1表示目标域。Dropout 概率由配置控制。
 
-导出的128维特征来自骨干投影，不是分类头的64维隐藏层。SELayer 内部的两层 FC 属于通道权重模块，不属于气体分类器。
+共享双分支模型先用共享MLP `8→32→64` 变换每个传感器，再通过一层共享SE对64维学习特征通道加权。SE沿有效传感器求均值，使用 `64→8→64→Sigmoid` 生成通道权重并直接相乘，默认 `se_reduction: 8`。响应分支对加权token求均值得到 `zr[64]`，关系分支经过两个“2头注意力＋残差＋LayerNorm＋64→128→64前馈网络”后求均值得到 `za[64]`，两者拼接为128维分类特征。全局域头为 `64→64→32→2`，仅第一个64维FC后使用一层BN；条件域头输入 `outer(za, stopgrad(p))`，UCI/Twin维度分别为384/256，使用 `条件维度→128→64→32→2` 和两层BN。两个域头分别对拼接后的源/目标批次执行一次前向。该模型支持有效传感器掩码，不使用传感器身份编码。
+
+本轮保留MLP是因为旧版B1→B6的源域训练准确率约99.95%、验证F1为1.0，已有足够的源域拟合能力；其目标准确率仅14.04%，不能据此认定MLP容量不足。旧版还把1943/2300个目标样本预测为氨气，最佳权重停在第21轮、GRL平均值约0.0295，说明跨域泛化和模型选择时机也需要后续对照。本轮同时加入共享SE与全局域头BN，保留原来的选权重规则；新成绩变化不能单独归因于SE，也不预先承诺改善。
+
+独立双编码器的两路参数不共享，同一份源域或目标域样本均经过两路。CNN分支含两个多尺度残差块：并行1/3/5卷积各输出16、32通道，拼接后用1×1卷积融合为32、64通道，依次执行BN、SE、捷径相加、ReLU和MaxPool(2)。捷径为不含BN的1×1卷积；全局池化后投影64→128。卷积轴是传感器位置，不是时间，不预设相邻传感器有物理相关性。
+
+注意力分支使用独立的共享逐传感器MLP `8→32→64`、两个2头自注意力块和 `64→128→64` 前馈层，均值池化后投影64→128；仅CNN分支加入SE。两路128维拼接成256维，再经 `Linear(256→128)→ReLU→Dropout` 融合。第一版处理完整固定阵列，不提供缺传感器掩码或身份编码。
+
+独立模型分类头 `128→64→K` 含一层BN；CNN全局域头 `128→64→32→2` 含一层BN；注意力条件域头 `128K→128→64→32→2` 含两层BN，UCI/Twin条件输入为768/512维。分类器概率在外积处停止梯度。CNN骨干BN和分类BN仅源域更新；两个域头各对拼接双域表示前向一次。配置和指标JSON记录总参数量及两个编码器参数量，用于容量对照，不能把额外容量直接解释成机制收益。
+
+前七个CNN系列模型导出的128维特征来自骨干投影；共享双分支来自 `zr` 与 `za` 的拼接；独立双编码器来自256→128融合瓶颈。这些都不是分类头的64维隐藏层。SELayer 内部的两层 FC 属于通道权重模块，不属于气体分类器。
 
 默认训练优化参数为：
 
@@ -133,7 +149,7 @@ lr_decay_power: 0.75
 
 本项目中的基础 CDAN 使用原论文的多线性条件方式：将 `softmax` 类别概率与深度特征做外积，再送入域判别器。类别概率在该条件映射处停止梯度。不使用熵条件，因此它是 CDAN 基线而不是 `CDAN+E`。
 
-模型文件并非全部互相独立。`cnn.py`、`cnn_se.py` 和 `cnn_se_cdan_rsp_rcca.py` 不导入其他模型文件；`cnn_dann.py`、`cnn_cdan.py`、`cnn_se_dann.py` 和 `cnn_se_dann_rcca_rsp.py` 会复用已有骨干、GRL、SE 或条件映射组件。这种复用不影响正常运行，但不满足“每个模型单文件完全自包含”的定义。
+模型文件并非全部互相独立。`cnn.py`、`cnn_se.py`、`cnn_se_cdan_rsp_rcca.py`、`shared_dual_branch_dann_cdan.py` 和 `independent_dual_encoder_dann_cdan.py` 不导入其他模型文件；其余模型会复用已有骨干、GRL、SE 或条件映射组件。这种复用不影响正常运行，但不满足“每个模型单文件完全自包含”的定义。
 
 训练表中的“独立流程”只表示训练脚本不调用另一个训练脚本，不代表其对应模型文件一定自包含；模型代码的独立性以上一段为准。
 
@@ -149,8 +165,11 @@ lr_decay_power: 0.75
 | `training/train_cnn_se_dann.py` | CNN+SELayer+DANN 独立完整训练流程，不导入或调用 `train_dann.py`。 |
 | `training/train_cnn_se_dann_rcca_rsp.py` | RCCA+RSP 候选损失的独立训练流程，包含 CE 热身、EMA、RCCA、RSP、验证、保存和评估。 |
 | `training/train_cnn_se_cdan_rsp_rcca.py` | 自包含新模型的独立训练流程；不导入旧训练脚本，仅从对应新模型模块读取网络和 BN 状态工具。 |
+| `training/train_shared_dual_branch_dann_cdan.py` | 双分支模型的独立训练流程；实现纯 CE 热身、全局/条件域对齐、验证、保存和评估。 |
+| `training/train_independent_dual_encoder_dann_cdan.py` | 独立双编码器完整训练流程，不导入其他训练入口；目标训练加载器使用占位类别标签。 |
+| `training/train_sensor_gat_cdan.py` | 独立完成源域划分、标准化、构图、GAT训练、验证、保存、最终评估和自动出图。 |
 
-七个训练入口都提供命令行接口，两个 RCCA/RSP 训练文件都不调用基础 SE-DANN 训练。DANN、CDAN、SE-DANN以及两种 RCCA/RSP 实验中，目标域气体标签均不参加训练或模型选择。所有训练入口都会检查源域和目标域不能重叠，例如 `--source B1 B2 --target B2` 会在读取数据和创建实验目录前报错。新模型尚未接入统一补图工具，因此直接运行时需要按第5节暂时关闭自动补图。
+十个训练入口都提供命令行接口，两个RCCA/RSP训练文件及共享/独立双路训练文件均不调用其他训练入口。目标气体标签不参与无监督域适配训练或模型选择。所有训练入口检查源域与目标域不重叠。
 
 DANN、CDAN、SE-DANN 和两种 RCCA/RSP 模型保留三层骨干 BN。每步先提取源域特征，由源域训练批次更新骨干运行统计；提取目标域特征时，临时让骨干 BN 使用源域运行统计，并在退出后恢复原模式。已有模型复用 `models/cnn.py` 中的工具；自包含新模型在自己的训练文件中独立实现同样的状态切换。这个操作保留目标域对抗梯度，不冻结骨干参数或改变 Dropout 模式。
 
@@ -166,7 +185,9 @@ RCCA/RSP 的纯 CE 热身轮次只记录指标，不参与最终最佳权重选�
 
 当前统一网络头没有改变三层卷积结构、GRL、SGD、学习率调度或 RCCA/RSP 的热身及最佳权重选择规则。域判别使用双 logit 交叉熵，与当前两类域输出一致；正式对比应统一使用当前结构重新训练。
 
-公共配置读取顺序为：`configs/base.yaml` → 指定协议 YAML → 命令行覆盖。当前公共默认值为 `seed: 42`、`epochs: 100`、`val_size: 0.2`、`batch_size: 128`、`dropout: 0.3`、`weight_decay: 0.0001`、`device: auto`、`patience: 30`；Twin 协议覆盖为 `batch_size: 20`。
+共享双分支和独立双编码器读取相同的 `dual_branch_*` 参数：当前前10%步骤仅优化源域CE，之后加入 `0.1×全局域损失＋0.3×条件域损失`，GRL在剩余步骤内渐增。两种域损失先分别对源/目标域求均值，再各占一半。纯热身轮次不参与最佳权重选择或早停；跨越边界且实际执行域对齐的轮次可参与。两个模型均按源域验证Macro-F1选择权重，不按目标成绩挑轮次。
+
+公共配置读取顺序为：`configs/base.yaml` → 指定协议YAML → 命令行覆盖。当前公共默认值为 `seed: 42`、`epochs: 200`、`val_size: 0.2`、`batch_size: 128`、`dropout: 0.3`、`weight_decay: 0.0001`、`device: auto`、`patience: 30`；Twin协议覆盖为 `batch_size: 20`。
 
 `patience: 0` 跑满指定轮数；例如改成 `patience: 20`，则源域验证 Macro-F1 连续20轮没有严格提高时提前停止。即使跑满，最终评估仍加载验证 F1 最佳权重，不是最后一轮。FC 后的 BN 在训练模式要求每批至少两个样本，正式实验保持 `batch_size ≥ 2`；默认数据加载器在必要时丢弃末尾的单样本训练批次，评估可使用单样本。
 
@@ -183,6 +204,18 @@ RCCA/RSP 的纯 CE 热身轮次只记录指标，不参与最终最佳权重选�
 | `reliability_js_temperature` | 0.1 | 学生与EMA预测稳定性温度。 |
 | `reliability_radius_temperature` | 2.0 | 来源几何支持的衰减温度。 |
 | `target_rsp_max_weight` | 0.25 | 目标RSP随进度爬坡后的最大内部权重。 |
+
+共享双分支与独立双编码器共同读取以下配置，不影响其余八个模型：
+
+| 配置 | 默认值 | 含义 |
+|---|---:|---|
+| `dual_branch_global_domain_weight` | 0.1 | 响应分支全局域损失权重。 |
+| `dual_branch_conditional_domain_weight` | 0.3 | 关系分支条件域损失权重。 |
+| `dual_branch_warmup_ratio` | 0.1 | 共享双分支及独立双编码器仅优化源域CE的步骤比例。 |
+
+共享双分支模型同样读取 `se_reduction`；该参数也影响其他SE模型。训练与统一加载使用相同的缩减率，SE仅在共享MLP后使用一次。
+
+独立双编码器同样读取 `se_reduction`，仅在CNN分支的32、64通道残差块中使用两次SE，注意力分支不使用SE。
 
 ### `utils/`：公共辅助工具
 
@@ -210,7 +243,7 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | 文件 | 作用 |
 |---|---|
 | `scripts/__init__.py` | 空文件。 |
-| `scripts/run_protocol.py` | 一键运行七个模型的完整实验协议，并在单组绘图失败时继续训练后续任务。 |
+| `scripts/run_protocol.py` | 一键运行十个模型的完整实验协议，并在单组绘图失败时继续训练后续任务。 |
 | `scripts/generate_figures.py` | 从已有实验权重和结果补画 PCA、t-SNE、归一化混淆矩阵、协议对比图及适用的 SE 热力图。 |
 | `scripts/evaluate.py` | 重新加载已有模型并评估目标域。 |
 | `scripts/predict.py` | 导出每个样本的真实类别和预测类别 CSV。 |
@@ -230,8 +263,11 @@ Twin 每个传感器提取8项特征：最大值、最小值、均值、标准�
 | `tests/test_backbone_bn.py` | 检查源域骨干统计隔离、目标域梯度和 BN 模式恢复。 |
 | `tests/test_training_regressions.py` | 检查混合域头、GRL 梯度、域重叠拒绝、CSV 更新和 RCCA+RSP 候选损失权重选择。 |
 | `tests/test_fc_heads.py` | 检查统一 FC/BN 层次、分类头统计、EMA 同步及已有模型的真实 UCI 训练/加载/导出/绘图流程。 |
-| `tests/test_protocol_runner.py` | 检查七模型一键编排、三套协议源域构造和绘图失败后的继续训练与重试。 |
+| `tests/test_protocol_runner.py` | 检查十模型一键编排、三套协议源域构造和绘图失败后的继续训练与重试。 |
 | `tests/test_cnn_se_cdan_rsp_rcca.py` | 检查自包含模型的导入隔离、形状、SE/GRL/条件映射、RSP边界和端到端保存加载。 |
+| `tests/test_shared_dual_branch_dann_cdan.py` | 检查双分支模型的独立性、掩码、注意力、GRL、BN、平衡域损失、热身和严格加载。 |
+| `tests/test_independent_dual_encoder_dann_cdan.py` | 检查独立编码器、残差、SE、两路域梯度、BN、平衡域损失和热身检查点选择。 |
+| `tests/test_sensor_gat_cdan.py` | 检查源域构图、GAT、邻接buffer、BN、梯度、CSV及真实UCI/Twin工具链。 |
 
 ### 数据和输出目录
 
@@ -380,7 +416,19 @@ conda run --no-capture-output -n breath_ai python training/train_cnn_se_dann_rcc
 conda run --no-capture-output -n breath_ai python training/train_cnn_se_cdan_rsp_rcca.py --config configs/uci_setting1.yaml --source B1 --target B2
 ```
 
-新训练入口会保存训练曲线、两种混淆矩阵、RCCA/RSP 损失诊断图，并通过统一补图工具生成 PCA、t-SNE 和 SE 通道权重图。
+完全自包含的共享双分支 DANN+CDAN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python training/train_shared_dual_branch_dann_cdan.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
+独立双编码器CNN-SE＋注意力：
+
+```powershell
+conda run --no-capture-output -n breath_ai python training/train_independent_dual_encoder_dann_cdan.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
+各训练入口会保存适用的训练曲线、混淆矩阵和模型专用诊断图，并通过统一补图工具生成 PCA、t-SNE 及适用的 SE 通道权重图。
 
 参数含义：
 
@@ -401,6 +449,8 @@ conda run --no-capture-output -n breath_ai python training/train_cnn_se_cdan_rsp
 | `train_cnn_se_dann.py` | 独立的 SE-DANN 流程，目标域标签不参加训练。 |
 | `train_cnn_se_dann_rcca_rsp.py` | 独立的 RCCA+RSP 候选损失流程；目标输入参加无监督适应，目标真实标签只用于最终评估。 |
 | `train_cnn_se_cdan_rsp_rcca.py` | 自包含模型的独立流程；目标输入参加 RCCA/RSP 无监督适应，目标真实标签只用于最终评估。 |
+| `train_shared_dual_branch_dann_cdan.py` | 自包含双分支流程；目标输入参加全局与条件域对抗，目标真实标签只用于最终评估。 |
+| `train_independent_dual_encoder_dann_cdan.py` | 自包含双编码器完整流程，独立输出目录，目标真实标签仅用于最终评估。 |
 
 运行结果分别保存在：
 
@@ -419,6 +469,10 @@ checkpoints/uci/cnn_se_dann_rcca_rsp/B1_to_B2/
 results/uci/cnn_se_dann_rcca_rsp/B1_to_B2/
 checkpoints/uci/cnn_se_cdan_rsp_rcca/B1_to_B2/
 results/uci/cnn_se_cdan_rsp_rcca/B1_to_B2/
+checkpoints/uci/shared_dual_branch_dann_cdan/B1_to_B2/
+results/uci/shared_dual_branch_dann_cdan/B1_to_B2/
+checkpoints/uci/independent_dual_encoder_dann_cdan/B1_to_B2/
+results/uci/independent_dual_encoder_dann_cdan/B1_to_B2/
 ```
 
 快速检查完整流程时可在命令末尾增加 `--epochs 1`。
@@ -483,6 +537,20 @@ conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --prot
 conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cnn_se_cdan_rsp_rcca
 ```
 
+只运行共享双分支 DANN+CDAN：
+
+```powershell
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models shared_dual_branch_dann_cdan
+```
+
+只运行独立双编码器：
+
+```powershell
+python scripts/run_protocol.py --protocol uci_setting1 --models independent_dual_encoder_dann_cdan
+```
+
+该命令适用于已激活 `breath_ai` 的VS Code终端；也可添加上文的Conda命令前缀。设置2、Twin设置3仅需替换协议名。
+
 先用每组1个 epoch 检查完整批量流程：
 
 ```powershell
@@ -491,7 +559,7 @@ conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --prot
 
 完整协议汇总保存在 `results/protocol_summaries/uci_setting1.csv`。批量协议和各单次训练命令会按 `protocol + model + source_domains + target_domain` 定点更新对应行；修改 seed 后只覆盖同一模型、同一域组合的行，其他模型结果不变。
 
-每组训练完成后会自动生成适用的论文图。`cnn_se`、`cnn_se_dann`、`cnn_se_dann_rcca_rsp` 和 `cnn_se_cdan_rsp_rcca` 除通用图外还会生成 SELayer 权重热力图；绘图代码通过模型中的 `channel_weights()` 接口动态发现 SE 层。两个 RCCA/RSP 模型另外生成损失贡献与可靠覆盖诊断图。完整协议还会在每组结束后更新 Accuracy 和 Macro-F1 对比折线图。
+每组训练完成后会自动生成适用的论文图。四个原CNN系列SE模型、共享双分支和独立双编码器均生成SELayer热力图；公共工具动态发现SE层。原CNN系列显示三层卷积通道，共享双分支显示一层64维MLP通道，独立双编码器显示两层32/64维CNN通道。两个RCCA/RSP模型另有专用诊断图；共享双分支和独立双编码器生成双域损失、平衡域准确率和对抗强度诊断图。协议每完成一组更新Accuracy和Macro-F1对比图。
 
 如果某一组的 PCA、t-SNE、SE 图或协议对比图临时生成失败，一键入口会记录错误并继续后续训练，在全部训练结束后统一重试一次；重试仍失败时命令返回错误并列出对应实验目录，不会把“训练完成”误报成“所有图均完成”。
 
@@ -510,10 +578,10 @@ conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --prot
 | `uci_setting2` | B1+B2→B3；B1+B2+B3→B4；……；B1……B9→B10 | 8 |
 | `twin_setting3` | B1→B2、B3、B4、B5 | 4 |
 
-`uci_setting2.yaml` 当前从目标 B3 开始，不包含 B1→B2；上表按实际配置说明，不自动增加实验。全部协议每个模型共21组。`--models` 可填写多个标识，例如运行全部七个模型：
+`uci_setting2.yaml` 当前从目标 B3 开始，不包含 B1→B2；上表按实际配置说明，不自动增加实验。全部协议每个模型共21组。`--models` 可填写多个标识，例如运行全部十个模型：
 
 ```powershell
-conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cnn dann cdan cnn_se cnn_se_dann cnn_se_dann_rcca_rsp cnn_se_cdan_rsp_rcca
+conda run --no-capture-output -n breath_ai python scripts/run_protocol.py --protocol uci_setting1 --models cnn dann cdan cnn_se cnn_se_dann cnn_se_dann_rcca_rsp cnn_se_cdan_rsp_rcca shared_dual_branch_dann_cdan independent_dual_encoder_dann_cdan sensor_gat_cdan
 ```
 
 ### 协议 CSV 定点更新规则
@@ -531,7 +599,7 @@ accuracy, macro_precision, macro_recall, macro_f1
 
 ## 7. 评估、预测和特征导出
 
-本节三个脚本通过 `utils/common.py` 中的 `build_model()` 重建模型，支持当前全部七个模型，包括 `cnn_se_cdan_rsp_rcca`。
+本节三个脚本通过 `utils/common.py` 中的 `build_model()` 重建模型，支持当前全部十个模型，包括 `shared_dual_branch_dann_cdan`。
 
 重新评估 UCI B1→B2 的 DANN：
 
@@ -553,7 +621,7 @@ conda run --no-capture-output -n breath_ai python scripts/export_features.py --c
 
 ## 8. 论文实验图
 
-已接入统一加载器的七个模型，在单次训练或完整协议结束后会自动补齐：
+已接入统一加载器的十个模型，在单次训练或完整协议结束后会自动补齐：
 
 ```text
 training_curve.png                 训练/验证损失、验证 Macro-F1、学习率
@@ -562,12 +630,13 @@ confusion_matrix_normalized.png    按真实类别逐行归一化的混淆矩阵
 pca.png                            源域与目标域128维特征的 PCA 图
 tsne.png                           与 PCA 使用相同样本的 t-SNE 图
 embedding_coordinates.csv          两种降维坐标及对应样本、类别和批次
-se_channel_weights.png             三层 SE 卷积通道权重，仅 SE 模型生成
+se_channel_weights.png             SE学习特征通道：原CNN三层，共享一路，独立CNN两层
 se_channel_weights.npz             热力图对应的平均权重数值，仅 SE 模型生成
 loss_diagnostics.png               CE/RCCA/RSP贡献及可靠覆盖诊断，RCCA/RSP模型生成
+dual_domain_diagnostics.png        全局/条件域损失、域准确率和对抗强度，共享双分支/独立双编码器生成
 ```
 
-SELayer 热力图中的32、64、128个通道是 CNN 学到的卷积特征通道，不是原始电子鼻传感器。目标域真实标签只用于训练结束后的最终评估和绘图，不参加训练、早停或最佳模型选择。
+SELayer热力图中的通道是学习特征：原CNN系列为三层32/64/128维卷积通道，共享双分支为一层64维MLP通道，独立双编码器为两层32/64维CNN通道。它们都不是原始传感器权重。目标真实标签只用于最终评估和绘图。
 
 已经完成的兼容实验不需要重新训练，可以补画全部图：
 
@@ -599,7 +668,7 @@ PCA、t-SNE 和 SE 图默认最多使用3000个样本。超过上限时按照“
 conda run --no-capture-output -n breath_ai python -m pytest tests -q
 ```
 
-自动测试不运行完整100轮协议，主要确认数据、模型形状、SELayer、GRL、损失隔离、CSV 定点更新和绘图。部分集成测试执行少量训练；`test_fc_heads.py` 验证已有模型的真实 UCI 流程，`test_cnn_se_cdan_rsp_rcca.py` 使用合成数据检查第七个自包含模型的独立组件、训练、保存、严格加载和工具接入。测试输出位于 pytest 临时目录，不修改正式协议汇总；2026-10-14 在 `breath_ai` 中完整运行结果为124项通过。
+自动测试不运行完整200轮协议，主要确认数据、模型形状、SELayer、注意力、GRL、损失隔离、CSV 定点更新和绘图。部分集成测试执行少量训练；`test_fc_heads.py` 验证已注册模型的真实 UCI 流程，三个自包含模型各有独立专项测试，检查组件隔离、训练、保存、严格加载和工具接入。测试输出位于 pytest 临时目录，不修改正式协议汇总；2026-10-15加入独立双编码器后，在 `breath_ai` 中最终完整运行结果为152项通过。正式缩减率默认8，隔离加载测试临时使用4以验证参数可配置，不修改正式配置。
 
 `pytest.ini` 将默认发现范围限定为 `tests/`，因此在根目录直接运行 `python -m pytest` 也不会扫描 `tmp/` 或毕业材料。真实数据测试使用 `real_data` 标记，缺少相应 NPZ 时会显示跳过；只运行不依赖真实数据的测试：
 
@@ -611,7 +680,9 @@ conda run --no-capture-output -n breath_ai python -m pytest -m "not real_data"
 
 ## 10. 权重兼容与实验边界
 
-128维共享特征、双 logit 域输出以及 CDAN 条件域头改变了 `state_dict` 的参数尺寸及层次。当前 `load_saved_run()` 严格加载七个已注册模型的当前结构，不自动转换旧权重。不要使用 `strict=False` 随意忽略缺失参数后当成已训练模型。
+2026-10-15共享双分支模型增加共享SE及全局域头BN。此前该模型的权重与当前结构不兼容，评估或补图会因严格加载缺失参数而失败，需用旧代码读取或重新训练。本次不迁移或删除历史实验；以后使用相同命令重跑时，原规则会覆盖该模型对应权重、结果和CSV行。
+
+128维共享特征、双 logit 域输出以及 CDAN 条件域头改变了 `state_dict` 的参数尺寸及层次。当前 `load_saved_run()` 严格加载十个已注册模型的当前结构，不自动转换旧权重。不要使用 `strict=False` 随意忽略缺失参数后当成已训练模型。
 
 2026-10-13 已按用户要求停止跟踪 `checkpoints/`、`results/` 及其他非源码资料；这些文件仍可保留在本地，但不会出现在当前 Gitee 版本中。Git 历史中的旧实验产物仍可通过历史提交恢复，但不应再与当前结构结果混用。以后以相同模型/域组合运行会在本地生成或覆盖 `best.pt`、配置、标准化器、指标、预测和图，并定点更新本地 CSV 行。
 
@@ -626,3 +697,78 @@ conda run --no-capture-output -n breath_ai python -m pytest -m "not real_data"
 按当前交付要求，Gitee 只保留 `models/`、`scripts/`、`configs/`、`utils/`、`datasets/`、`tests/`、`training/`、根目录说明与环境文件，以及 `data/README.md` 和两个原始数据目录占位文件。数据集、模型权重、标准化器、实验结果、论文、毕业材料、本地缓存、调试目录、工作记录和密钥均不上传。另一台电脑可按 [data/README.md](data/README.md) 获取两套官方数据并重新预处理。
 
 `.gitignore` 采用严格白名单，新增根目录或资料目录默认不会进入 Git。公开数据或代码前仍需检查传播权限、隐私和许可证要求。
+
+## 传感器图注意力＋CDAN：第十个独立模型
+
+### 结构与固定构图
+
+每个样本独立表示为传感器图：UCI为16节点、Twin为8节点，每节点8项现有统计特征，不需要原始时间曲线。先划分源域训练/验证集，标准化器仅拟合源域训练数据，再只用该训练切片构图：对每项特征沿样本维计算传感器间Pearson相关，取绝对值后对8项特征平均。每节点选择相似度大于0的前3个其他节点，随后无向化并加入自环；最终邻居数可能大于3。零方差相关按0处理，并列时按节点编号排序，无有效邻居只保留自环。
+
+同次实验所有源/目标样本共享固定图，不按样本或训练轮次重建。设置2按每组源域训练子集分别拟合。图边仅是源域统计关联，不代表物理连线、因果关系或跨漂移稳定性；不使用验证集、目标输入或目标标签拟合图。
+
+结构为共享节点MLP `8→32→64`、两层2头加性GAT（每头32维，拼接64维，残差＋LayerNorm＋ELU）、节点均值池化及 `64→128` 投影。分类器为 `128→64→K`，64维后一个BN。条件域表示为 `outer(z, stopgrad(softmax(logits)))`，UCI768维、Twin512维；域头为 `128K→128→64→32→2`，128和64维后各一个BN。图编码部分无BN；不加入SE、RCCA/RSP、额外全局域头或身份编码。
+
+总损失为 `CE＋graph_domain_loss_weight×条件域交叉熵`，源/目标域各占一半。前10%步骤仅CE，之后GRL在剩余步骤渐增；纯热身轮次不参与最佳权重选择和早停。目标类别仅在最终评估使用，目标训练加载器使用占位标签。分类器BN只由源域更新，条件域头对拼接双域一次前向。SGD、动量、学习率及衰减沿用公共配置；历史学习率记录为每轮优化器实际使用值的均值。
+
+新增配置仅由本模型读取，旧配置项保持原值：
+
+| 配置 | 默认 | 含义 |
+|---|---:|---|
+| `graph_neighbors` | 3 | 无向化之前每节点最多选择的其他近邻数，节点不足时自动截断。 |
+| `graph_warmup_ratio` | 0.1 | 纯CE热身占总训练步骤比例。 |
+| `graph_domain_loss_weight` | 0.3 | 条件域对抗损失权重。 |
+
+### VS Code命令
+
+以下命令在已激活 `breath_ai` 的项目根目录终端执行，或添加 `conda run --no-capture-output -n breath_ai` 前缀。
+
+单组UCI B1→B2：
+
+```powershell
+python training/train_sensor_gat_cdan.py --config configs/uci_setting1.yaml --source B1 --target B2
+```
+
+临时修改图近邻数、热身比例和域权重，不修改YAML：
+
+```powershell
+python training/train_sensor_gat_cdan.py --config configs/uci_setting1.yaml --source B1 --target B2 --graph-neighbors 4 --warmup-ratio 0.1 --domain-loss-weight 0.3
+```
+
+一键运行三套协议；同一协议也可通过 `--models cnn dann sensor_gat_cdan` 同时选择其他模型，默认仍为CNN和DANN：
+
+```powershell
+python scripts/run_protocol.py --protocol uci_setting1 --models sensor_gat_cdan
+python scripts/run_protocol.py --protocol uci_setting2 --models sensor_gat_cdan
+python scripts/run_protocol.py --protocol twin_setting3 --models sensor_gat_cdan
+```
+
+独立评估、预测、导出和补图：
+
+```powershell
+python scripts/evaluate.py --checkpoint-dir checkpoints/uci/sensor_gat_cdan/B1_to_B2
+python scripts/predict.py --checkpoint-dir checkpoints/uci/sensor_gat_cdan/B1_to_B2 --domains B2
+python scripts/export_features.py --checkpoint-dir checkpoints/uci/sensor_gat_cdan/B1_to_B2 --domains B1 B2
+python scripts/generate_figures.py --result-dir results/uci/sensor_gat_cdan/B1_to_B2
+```
+
+### 保存、图表与实验边界
+
+权重进入 `checkpoints/<dataset>/sensor_gat_cdan/<source>_to_<target>/`，结果进入对应 `results/`。邻接矩阵作为模型buffer严格保存与加载；检查点还保存相似度、源域训练索引及有效配置。加载时明确恢复传感器数量，不重新构图。正常保存其他模型的目录和结果不变。
+
+除通用训练曲线、两种混淆矩阵、PCA/t-SNE及坐标CSV外，自动生成：
+
+| 文件 | 作用 |
+|---|---|
+| `graph_structure.npz` | 源域相似度、固定邻接矩阵、源域训练样本索引。 |
+| `sensor_graph.png` | 绝对相关均值与包含自环的固定邻接矩阵，均为0～1色标。 |
+| `graph_attention.png` | 两层GAT各自的源/目标平均邻居权重，灰色明确表示无连接，统一0～1色标。 |
+| `graph_attention.npz` | 图表数值、样本数、抽样样本标识和构图训练索引；注意力对抽样样本及两个头求均值。 |
+| `conditional_domain_diagnostics.png` | 条件域损失、域平衡准确率及实际对抗强度，热身缺失域观测保留为空缺。 |
+
+本模型没有SE，不生成SE热力图。注意力权重代表学习的邻居聚合系数，不代表传感器重要性或因果贡献。图注意力与PCA使用相同的域×类别分层抽样，固定seed；目标标签只用于训练结束后的评估性绘图。
+
+CSV唯一键仍为协议＋模型＋源域＋目标域。修改seed、近邻数或其他超参数后重跑同一组合，会覆盖该模型对应行及输出目录；不会保留超参数版本，也不会覆盖其他模型行。需要多种子或消融归档时请事先复制相应产物。
+
+实现正确和一轮冒烟通过不等于目标域效果提升。源域关联可能随漂移失效，应使用匹配容量/训练规则的消融、多随机种子及独立评估检验；不能仅凭与既有不同架构的分数差异归因于图结构。
+
+2026-10-15加入图模型后的完整测试为166项通过，最终专项复验18项通过，均在`breath_ai`的PyTorch 2.1.0中执行。验证包含真实UCI和Twin各一轮隔离训练、自动绘图、评估、预测、特征导出、三协议编排及CSV定点更新；另检查两种节点数的CUDA前向和反向。测试临时产物已清理，不保留测试权重到正式实验目录；尚未运行图模型完整200轮协议。

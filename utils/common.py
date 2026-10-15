@@ -436,6 +436,7 @@ def build_model(
     dropout: float,
     se_reduction: int = 8,
     feature_norm_epsilon: float = 1e-8,
+    num_sensors: int = 16,
 ):
     """根据保存的模型类型创建对应网络。"""
 
@@ -485,6 +486,24 @@ def build_model(
             se_reduction=se_reduction,
             feature_norm_epsilon=feature_norm_epsilon,
         )
+    if model_type == "shared_dual_branch_dann_cdan":
+        from models.shared_dual_branch_dann_cdan import SharedDualBranchDANNCDAN
+
+        return SharedDualBranchDANNCDAN(
+            num_classes=num_classes,
+            dropout=dropout,
+            se_reduction=se_reduction,
+        )
+    if model_type == "independent_dual_encoder_dann_cdan":
+        from models.independent_dual_encoder_dann_cdan import IndependentDualEncoderDANNCDAN
+
+        return IndependentDualEncoderDANNCDAN(
+            num_classes=num_classes, dropout=dropout, se_reduction=se_reduction,
+        )
+    if model_type == "sensor_gat_cdan":
+        from models.sensor_gat_cdan import SensorGATCDAN
+
+        return SensorGATCDAN(num_classes=num_classes, dropout=dropout, num_sensors=num_sensors)
     raise ValueError(f"未知模型类型：{model_type}")
 
 
@@ -513,6 +532,7 @@ def load_saved_run(checkpoint_dir: str | Path, requested_device: str = "auto"):
         float(config.get("dropout", 0.3)),
         int(config.get("se_reduction", 8)),
         float(config.get("feature_norm_epsilon", 1e-8)),
+        num_sensors=int(checkpoint.get("num_sensors", data.x.shape[1])),
     )
     model.load_state_dict(checkpoint["model_state"])
     model.to(device).eval()

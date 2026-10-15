@@ -19,6 +19,9 @@ from training.train_cnn_se import run_cnn_se
 from training.train_cnn_se_dann import run_cnn_se_dann
 from training.train_cnn_se_dann_rcca_rsp import run_cnn_se_dann_rcca_rsp
 from training.train_cnn_se_cdan_rsp_rcca import run_cnn_se_cdan_rsp_rcca
+from training.train_shared_dual_branch_dann_cdan import run_shared_dual_branch_dann_cdan
+from training.train_independent_dual_encoder_dann_cdan import run_independent_dual_encoder_dann_cdan
+from training.train_sensor_gat_cdan import run_sensor_gat_cdan
 from scripts.generate_figures import generate_protocol_figures, generate_run_figures
 from utils.common import experiment_directories, load_config, upsert_protocol_summary
 
@@ -45,6 +48,9 @@ def main() -> None:
             "cnn_se_dann",
             "cnn_se_dann_rcca_rsp",
             "cnn_se_cdan_rsp_rcca",
+            "shared_dual_branch_dann_cdan",
+            "independent_dual_encoder_dann_cdan",
+            "sensor_gat_cdan",
         ],
         nargs="+",
         default=["cnn", "dann"],
@@ -81,6 +87,9 @@ def main() -> None:
         "cnn_se_dann": run_cnn_se_dann,
         "cnn_se_dann_rcca_rsp": run_cnn_se_dann_rcca_rsp,
         "cnn_se_cdan_rsp_rcca": run_cnn_se_cdan_rsp_rcca,
+        "shared_dual_branch_dann_cdan": run_shared_dual_branch_dann_cdan,
+        "independent_dual_encoder_dann_cdan": run_independent_dual_encoder_dann_cdan,
+        "sensor_gat_cdan": run_sensor_gat_cdan,
     }
 
     for model_name in args.models:

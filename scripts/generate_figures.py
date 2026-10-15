@@ -33,8 +33,11 @@ from utils.common import (
 from utils.metrics import predict_loader
 from utils.visualization import (
     plot_confusion,
+    plot_dual_branch_diagnostics,
     plot_embedding,
     plot_history,
+    plot_graph_domain_diagnostics,
+    plot_sensor_graph,
     plot_protocol_comparisons,
     plot_rcca_rsp_diagnostics,
     plot_se_channel_weights,
@@ -212,7 +215,8 @@ def collect_se_channel_weights(model, loader, device: torch.device) -> OrderedDi
         layer_name = f"SELayer {index + 1}"
 
         def capture_weights(current_module, inputs, name=layer_name):
-            weights = current_module.channel_weights(inputs[0]).squeeze(-1)
+            # 共享SE还接收有效传感器掩码，提取时必须使用本次实际前向参数。
+            weights = current_module.channel_weights(*inputs).squeeze(-1)
             collected[name].append(weights.detach().cpu().numpy())
 
         handles.append(module.register_forward_pre_hook(capture_weights))
@@ -372,6 +376,37 @@ def generate_supplementary_figures(
         outputs["se_channel_weights"] = result_dir / "se_channel_weights.png"
         outputs["se_channel_weights_data"] = result_dir / "se_channel_weights.npz"
 
+    if config.get("model") == "sensor_gat_cdan":
+        # 使用与PCA相同的分层抽样；真实标签只用于评估性抽样，不参与训练或构图。
+        domain_attention = []
+        counts = []
+        model.eval()
+        with torch.no_grad():
+            for source_group in (True, False):
+                selected = selected_indices[np.isin(domains, source_domains) == source_group]
+                group_loader = _make_visualization_loader(x_scaled, data.y, selected, config)
+                sums = np.zeros((2, model.num_sensors, model.num_sensors), dtype=np.float64)
+                count = 0
+                for batch_x, _ in group_loader:
+                    weights = model.extract_attention_weights(batch_x.to(device))
+                    sums += np.stack([value.mean(dim=1).sum(dim=0).cpu().numpy() for value in weights])
+                    count += len(batch_x)
+                if count == 0:
+                    raise ValueError("图注意力可视化需要源域和目标域均有样本")
+                domain_attention.append(sums / count)
+                counts.append(count)
+        # 相似度从最佳检查点读取，不依赖可删除的中间结果文件，也不重新拟合。
+        checkpoint = torch.load(checkpoint_dir / "best.pt", map_location="cpu")
+        similarity = checkpoint["graph_similarity"].cpu().numpy()
+        adjacency = model.adjacency.cpu().numpy()
+        attention = np.stack(domain_attention)
+        plot_sensor_graph(similarity, adjacency, attention, result_dir)
+        np.savez_compressed(result_dir / "graph_attention.npz", similarity=similarity, adjacency=adjacency,
+                            attention=attention, domain_names=np.asarray(["source", "target"]),
+                            sample_counts=np.asarray(counts), sample_ids=sample_ids,
+                            source_train=checkpoint["source_train_indices"])
+        outputs.update(sensor_graph=result_dir / "sensor_graph.png", graph_attention=result_dir / "graph_attention.png",
+                       graph_attention_data=result_dir / "graph_attention.npz")
     return outputs
 
 
@@ -402,6 +437,10 @@ def generate_run_figures(
         "confusion_matrix": result_dir / "confusion_matrix.png",
         "confusion_matrix_normalized": result_dir / "confusion_matrix_normalized.png",
     }
+    if config.get("model") == "sensor_gat_cdan":
+        diagnostic_path = result_dir / "conditional_domain_diagnostics.png"
+        plot_graph_domain_diagnostics(history, diagnostic_path)
+        outputs["conditional_domain_diagnostics"] = diagnostic_path
     if config.get("model") in {
         "cnn_se_dann_rcca_rsp",
         "cnn_se_cdan_rsp_rcca",
@@ -409,6 +448,10 @@ def generate_run_figures(
         diagnostic_path = result_dir / "loss_diagnostics.png"
         plot_rcca_rsp_diagnostics(history, diagnostic_path)
         outputs["loss_diagnostics"] = diagnostic_path
+    if config.get("model") in {"shared_dual_branch_dann_cdan", "independent_dual_encoder_dann_cdan"}:
+        diagnostic_path = result_dir / "dual_domain_diagnostics.png"
+        plot_dual_branch_diagnostics(history, diagnostic_path)
+        outputs["dual_domain_diagnostics"] = diagnostic_path
     outputs.update(
         generate_supplementary_figures(
             result_dir,
