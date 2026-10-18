@@ -20,7 +20,7 @@ from utils.metrics import predict_loader
 def main() -> None:
     """导出指定域的特征、标签、预测结果和样本编号。"""
 
-    parser = argparse.ArgumentParser(description="导出七种模型学到的128维共享特征。")
+    parser = argparse.ArgumentParser(description="导出统一加载器支持模型的128维共享特征。")
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
     parser.add_argument("--domains", nargs="+", required=True, help="例如 B1 B2")
     parser.add_argument("--output", type=Path)

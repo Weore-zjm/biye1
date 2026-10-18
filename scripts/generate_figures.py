@@ -36,6 +36,7 @@ from utils.visualization import (
     plot_dual_branch_diagnostics,
     plot_embedding,
     plot_history,
+    plot_light_dual_diagnostics,
     plot_graph_domain_diagnostics,
     plot_sensor_graph,
     plot_protocol_comparisons,
@@ -452,6 +453,14 @@ def generate_run_figures(
         diagnostic_path = result_dir / "dual_domain_diagnostics.png"
         plot_dual_branch_diagnostics(history, diagnostic_path)
         outputs["dual_domain_diagnostics"] = diagnostic_path
+    if config.get("model") in {
+        "light_dual_encoder_cdan_e_sam",
+        "light_dual_encoder_ce_sam",
+        "light_dual_encoder_v2_cdan_e_sam",
+    }:
+        diagnostic_path = result_dir / "cdan_e_sam_diagnostics.png"
+        plot_light_dual_diagnostics(history, diagnostic_path)
+        outputs["cdan_e_sam_diagnostics"] = diagnostic_path
     outputs.update(
         generate_supplementary_figures(
             result_dir,

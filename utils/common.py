@@ -504,6 +504,24 @@ def build_model(
         from models.sensor_gat_cdan import SensorGATCDAN
 
         return SensorGATCDAN(num_classes=num_classes, dropout=dropout, num_sensors=num_sensors)
+    if model_type == "light_dual_encoder_cdan_e_sam":
+        from models.light_dual_encoder_cdan_e_sam import LightDualEncoderCDANESAM
+
+        return LightDualEncoderCDANESAM(
+            num_classes=num_classes,
+            dropout=dropout,
+            num_sensors=num_sensors,
+        )
+    if model_type == "light_dual_encoder_v2_cdan_e_sam":
+        from models.light_dual_encoder_v2_cdan_e_sam import (
+            LightDualEncoderV2CDANESAM,
+        )
+
+        return LightDualEncoderV2CDANESAM(
+            num_classes=num_classes,
+            dropout=dropout,
+            num_sensors=num_sensors,
+        )
     raise ValueError(f"未知模型类型：{model_type}")
 
 

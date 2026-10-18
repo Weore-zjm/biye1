@@ -18,6 +18,19 @@ dual_branch_warmup_ratio: 0.1
 graph_neighbors: 3
 graph_warmup_ratio: 0.1
 graph_domain_loss_weight: 0.3
+light_dual_warmup_ratio: 0.2
+light_dual_domain_loss_weight: 0.1
+light_dual_sam_rho: 0.05
+light_dual_sam_learning_rate: 0.001
+light_dual_domain_learning_rate: 0.01
+light_dual_average_ratio: 0.2
+light_dual_v2_warmup_ratio: 0.2
+light_dual_v2_domain_loss_weight: 0.1
+light_dual_v2_sam_rho: 0.01
+light_dual_v2_sam_learning_rate: 0.003
+light_dual_v2_domain_learning_rate: 0.01
+light_dual_v2_average_ratio: 0.2
+light_dual_v2_class_balance_power: 0.5
 ema_decay: 0.99
 confidence_temperature: 1.0
 reliability_js_temperature: 0.1
@@ -35,6 +48,6 @@ target_rsp_max_weight: 0.25
 feature_norm_epsilon: 1.0e-8
 prototype_radius_floor: 1.0e-4
 num_workers: 0
-patience: 30
+patience: 0
 device: auto
 

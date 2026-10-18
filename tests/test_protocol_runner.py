@@ -20,6 +20,9 @@ ALL_MODELS = [
     "shared_dual_branch_dann_cdan",
     "independent_dual_encoder_dann_cdan",
     "sensor_gat_cdan",
+    "light_dual_encoder_cdan_e_sam",
+    "light_dual_encoder_ce_sam",
+    "light_dual_encoder_v2_cdan_e_sam",
 ]
 
 
@@ -40,8 +43,8 @@ def _result(model_name: str, source_domains: list[int], target_domain: int) -> d
     }
 
 
-def test_all_ten_models_continue_when_one_plot_temporarily_fails(monkeypatch, tmp_path):
-    """单组补图首次失败时，十模型训练必须继续并在结尾重试。"""
+def test_all_thirteen_models_continue_when_one_plot_temporarily_fails(monkeypatch, tmp_path):
+    """单组补图首次失败时，十三个实验标识必须继续并在结尾重试。"""
 
     calls = []
     for model_name in ALL_MODELS:
@@ -60,6 +63,11 @@ def test_all_ten_models_continue_when_one_plot_temporarily_fails(monkeypatch, tm
             "shared_dual_branch_dann_cdan": "run_shared_dual_branch_dann_cdan",
             "independent_dual_encoder_dann_cdan": "run_independent_dual_encoder_dann_cdan",
             "sensor_gat_cdan": "run_sensor_gat_cdan",
+            "light_dual_encoder_cdan_e_sam": "run_light_dual_encoder_cdan_e_sam",
+            "light_dual_encoder_ce_sam": "run_light_dual_encoder_ce_sam",
+            "light_dual_encoder_v2_cdan_e_sam": (
+                "run_light_dual_encoder_v2_cdan_e_sam"
+            ),
         }[model_name], fake_runner)
 
     monkeypatch.setattr(

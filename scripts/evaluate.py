@@ -18,7 +18,7 @@ from utils.metrics import classification_metrics, predict_loader
 def main() -> None:
     """重新计算训练配置中目标域的分类指标。"""
 
-    parser = argparse.ArgumentParser(description="重新评估已保存的 CNN 或 DANN 模型。")
+    parser = argparse.ArgumentParser(description="重新评估统一加载器支持的已保存模型。")
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--output", type=Path)

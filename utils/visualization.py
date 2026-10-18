@@ -43,6 +43,9 @@ MODEL_DISPLAY_NAMES = {
     "shared_dual_branch_dann_cdan": "共享双分支 DANN+CDAN",
     "independent_dual_encoder_dann_cdan": "独立CNN-SE/注意力 DANN+CDAN",
     "sensor_gat_cdan": "传感器图注意力+CDAN",
+    "light_dual_encoder_cdan_e_sam": "轻量双编码器 CDAN+E+SAM",
+    "light_dual_encoder_ce_sam": "轻量双编码器 CE+SAM",
+    "light_dual_encoder_v2_cdan_e_sam": "轻量双编码器 V2 CDAN+E+SAM",
 }
 
 
@@ -448,6 +451,107 @@ def plot_dual_branch_diagnostics(history: list[dict], output_path: str | Path) -
             ylim=(0.0, 1.0),
         )
         axes[2].legend(fontsize=8)
+        _save_figure(fig, output_path)
+
+
+def plot_light_dual_diagnostics(history: list[dict], output_path: str | Path) -> None:
+    """绘制轻量双编码器的CDAN+E、SAM、门控和双学习率诊断。"""
+
+    if _figures_deferred():
+        return
+    if not history:
+        raise ValueError("训练历史为空，无法绘制轻量双编码器诊断图")
+    required = {
+        "epoch",
+        "class_loss",
+        "domain_loss",
+        "domain_accuracy",
+        "source_entropy_weight",
+        "target_entropy_weight",
+        "source_gate_mean",
+        "target_gate_mean",
+        "grl_coefficient",
+        "effective_adversarial_strength",
+        "sam_gradient_norm",
+        "feature_learning_rate",
+        "domain_learning_rate",
+    }
+    missing = required.difference(history[0])
+    if missing:
+        raise KeyError(f"轻量双编码器训练历史缺少字段：{sorted(missing)}")
+
+    def values(key: str) -> np.ndarray:
+        return np.asarray(
+            [np.nan if row.get(key) is None else float(row[key]) for row in history],
+            dtype=np.float64,
+        )
+
+    epochs = values("epoch")
+    mark_every = max(len(epochs) // 12, 1)
+    with plt.rc_context({"axes.grid": True, "grid.alpha": 0.25}):
+        fig, axes = plt.subplots(2, 3, figsize=(16, 9), layout="constrained")
+        axes = axes.ravel()
+
+        axes[0].plot(epochs, values("class_loss"), label="源域分类CE")
+        axes[0].plot(epochs, values("domain_loss"), label="CDAN+E域损失")
+        axes[0].set(title="分类与条件域损失", xlabel="训练轮次", ylabel="损失值")
+        axes[0].legend(fontsize=8)
+
+        axes[1].plot(
+            epochs,
+            values("domain_accuracy"),
+            marker="o",
+            markevery=mark_every,
+            label="平衡域准确率",
+        )
+        axes[1].axhline(0.5, color="#666666", linestyle=":", label="随机水平")
+        axes[1].set(
+            title="条件域判别准确率",
+            xlabel="训练轮次",
+            ylabel="准确率",
+            ylim=(0.0, 1.0),
+        )
+        axes[1].legend(fontsize=8)
+
+        axes[2].plot(epochs, values("grl_coefficient"), label="GRL系数")
+        axes[2].plot(
+            epochs,
+            values("effective_adversarial_strength"),
+            label="实际对抗强度",
+        )
+        axes[2].set(
+            title="对抗强度调度",
+            xlabel="训练轮次",
+            ylabel="系数",
+            ylim=(0.0, 1.0),
+        )
+        axes[2].legend(fontsize=8)
+
+        axes[3].plot(epochs, values("source_entropy_weight"), label="源域熵权重")
+        axes[3].plot(epochs, values("target_entropy_weight"), label="目标域熵权重")
+        axes[3].set(title="CDAN+E平均权重", xlabel="训练轮次", ylabel="平均权重")
+        axes[3].legend(fontsize=8)
+
+        axes[4].plot(epochs, values("source_gate_mean"), label="源域门控均值")
+        axes[4].plot(epochs, values("target_gate_mean"), label="目标域门控均值")
+        axes[4].set(
+            title="门控融合比例",
+            xlabel="训练轮次",
+            ylabel="CNN分支权重",
+            ylim=(0.0, 1.0),
+        )
+        axes[4].legend(fontsize=8)
+
+        axes[5].plot(epochs, values("feature_learning_rate"), label="SAM基础学习率")
+        axes[5].plot(epochs, values("domain_learning_rate"), label="域头学习率")
+        axes[5].plot(
+            epochs,
+            values("sam_gradient_norm"),
+            linestyle=":",
+            label="SAM分类梯度范数",
+        )
+        axes[5].set(title="优化器诊断", xlabel="训练轮次", ylabel="数值")
+        axes[5].legend(fontsize=8)
         _save_figure(fig, output_path)
 
 

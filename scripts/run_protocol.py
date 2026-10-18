@@ -22,6 +22,13 @@ from training.train_cnn_se_cdan_rsp_rcca import run_cnn_se_cdan_rsp_rcca
 from training.train_shared_dual_branch_dann_cdan import run_shared_dual_branch_dann_cdan
 from training.train_independent_dual_encoder_dann_cdan import run_independent_dual_encoder_dann_cdan
 from training.train_sensor_gat_cdan import run_sensor_gat_cdan
+from training.train_light_dual_encoder_cdan_e_sam import (
+    run_light_dual_encoder_cdan_e_sam,
+    run_light_dual_encoder_ce_sam,
+)
+from training.train_light_dual_encoder_v2_cdan_e_sam import (
+    run_light_dual_encoder_v2_cdan_e_sam,
+)
 from scripts.generate_figures import generate_protocol_figures, generate_run_figures
 from utils.common import experiment_directories, load_config, upsert_protocol_summary
 
@@ -51,6 +58,9 @@ def main() -> None:
             "shared_dual_branch_dann_cdan",
             "independent_dual_encoder_dann_cdan",
             "sensor_gat_cdan",
+            "light_dual_encoder_cdan_e_sam",
+            "light_dual_encoder_ce_sam",
+            "light_dual_encoder_v2_cdan_e_sam",
         ],
         nargs="+",
         default=["cnn", "dann"],
@@ -90,6 +100,9 @@ def main() -> None:
         "shared_dual_branch_dann_cdan": run_shared_dual_branch_dann_cdan,
         "independent_dual_encoder_dann_cdan": run_independent_dual_encoder_dann_cdan,
         "sensor_gat_cdan": run_sensor_gat_cdan,
+        "light_dual_encoder_cdan_e_sam": run_light_dual_encoder_cdan_e_sam,
+        "light_dual_encoder_ce_sam": run_light_dual_encoder_ce_sam,
+        "light_dual_encoder_v2_cdan_e_sam": run_light_dual_encoder_v2_cdan_e_sam,
     }
 
     for model_name in args.models:
